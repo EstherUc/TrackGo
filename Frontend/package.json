@@ -1,0 +1,31 @@
+{
+  "name": "frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc -b && vite build",
+    "type-check": "tsc -b",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.21",
+    "@rolldown/plugin-babel": "^0.3.2",
+    "@types/babel__core": "^7.20.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "oxlint": "^1.97.0",
+    "typescript": "7.1.2",
+    "vite": "^8.4.3"
+  }
+}

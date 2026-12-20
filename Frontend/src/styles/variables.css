@@ -1,0 +1,25 @@
+:root {
+    /* COLORES CORPORATIVOS */
+    --color-primary: #101E3B;
+    --color-secondary: #ED414F;
+
+    /* COLORES DE INTERACCIÓN (HOVER) */
+    --color-primary-hover: #1E3154;
+    --color-secondary-hover: #B92335;
+
+    /* COLORES DE FONDO */
+    --color-background: #F5F7FA;
+    --color-surface: #FFFFFF;
+
+    /* COLORES DE TEXTO */
+    --color-text: #101E3B;
+    --color-text-secondary: #64748B;
+    --color-text-light: #FFFFFF;
+
+    /* BORDES */
+    --color-border: #E2E8F0;
+
+    /* TIPOGRAFÍA */
+    --font-family: system-ui, -apple-system, 
+        BlinkMacSystemFont, "Segoe UI", sans-serif;
+}

@@ -1,0 +1,59 @@
+/* Importar las variables globales */
+@import "./variables.css";
+
+/* RESET GENERAL */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    font-family: var(--font-family);
+    background-color: var(--color-background);
+    color: var(--color-text);
+    line-height: 1.5;
+}
+
+/* CONTENEDOR PRINCIPAL DE REACT */
+#root {
+    min-height: 100vh;
+}
+
+/* IMÁGENES */
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+/* ENLACES */
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+/* ELEMENTOS DE FORMULARIO */
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+/* BOTONES */
+button:not(:disabled) {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: not-allowed;
+}
+
+/* ACCESIBILIDAD: NAVEGACIÓN CON TECLADO */
+:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
