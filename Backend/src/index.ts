@@ -4,6 +4,7 @@ import cors from "cors";
 import router from "./routes/router.ts";
 import cookieParser from "cookie-parser";
 import connection from "./config/db.ts";
+import { notFound, errorHandler } from "./middlewares/error.middleware.ts";
 
 
 const PORT = 3000;
@@ -22,8 +23,8 @@ app.use("/", router);
 
 
 // Siempre después de las rutas, y en este orden:
-// app.use(notFound); // ninguna ruta ha respondido → 404
-// app.use(errorHandler); // el último: recibe todos los errores
+app.use(notFound); // Gestionar las peticiones a rutas inexistentes
+app.use(errorHandler); // Middleware centralizado de gestión de errores
 
 async function startServer() {
     const maxAttempts = 5;
