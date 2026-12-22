@@ -67,15 +67,31 @@ Los servicios deben estar levantados.
 | Qué comprobar | Backend | Frontend |
 | --- | --- | --- |
 | **TypeScript (type-check)** | `sudo docker compose exec backend npm run type-check` | `sudo docker compose exec frontend npm run type-check` |
+| **TypeScript de los tests** | `sudo docker compose exec backend npm run type-check:tests` | — |
 | Compilación (build) | `sudo docker compose exec backend npm run build` | `sudo docker compose exec frontend npm run build` |
 | Lint | — | `sudo docker compose exec frontend npm run lint` |
-| Tests | `sudo docker compose exec backend npm test` | — |
-| Tests en modo watch | `sudo docker compose exec backend npm run test:watch` | — |
-| Cobertura de tests | `sudo docker compose exec backend npm run test:coverage` | — |
 
 **Ejecutar el `type-check` antes de subir cambios.** Comprueba los tipos sin arrancar la aplicación. Que el servidor arranque no significa que TypeScript no tenga errores.
 
-Los scripts de tests del backend ya están configurados, pero falta crear los tests reales. Swagger y JSDoc también están pendientes de configurar.
+El comando `type-check:tests` comprueba los tipos del backend y de los tests con su configuración independiente (`Backend/test/tsconfig.json`), sin generar archivos JavaScript. Vitest ejecuta los tests, pero no sustituye al `type-check`.
+
+### Tests automatizados (desde la raíz, con Docker)
+
+El backend dispone de tests con Vitest: pruebas unitarias de los modelos y sus asociaciones, pruebas de integración que verifican las consultas y las principales restricciones de PostgreSQL, y pruebas de los middlewares HTTP mediante Supertest.
+
+| Acción | Comando |
+| --- | --- |
+| Ejecutar todos los tests | `sudo docker compose exec backend npm test` |
+| Tests unitarios | `sudo docker compose exec backend npm test -- test/models` |
+| Tests de integración | `sudo docker compose exec backend npm test -- test/integration` |
+| Tests de middlewares | `sudo docker compose exec backend npm test -- test/middlewares` |
+| Ejecutar un único archivo (ejemplo) | `sudo docker compose exec backend npm test -- test/models/trip.test.ts` |
+| Tests en modo watch | `sudo docker compose exec backend npm run test:watch` |
+| Cobertura de tests | `sudo docker compose exec backend npm run test:coverage` |
+
+Los tests unitarios validan los modelos en memoria. Los tests del middleware de errores utilizan una aplicación Express de prueba y no necesitan una conexión a PostgreSQL. Los tests de integración con la base de datos necesitan PostgreSQL levantado y el catálogo de municipios inicializado. Estos últimos utilizan transacciones con rollback para no dejar registros de prueba persistentes. Usar únicamente la base de datos local de desarrollo, nunca producción. Las secuencias de identificadores pueden avanzar aunque se haga rollback.
+
+No es necesario reconstruir Docker al añadir o modificar tests ni ejecutar `npm run build` para probarlos. Swagger y JSDoc siguen pendientes de configurar.
 
 ### Desde Backend/ o Frontend/, trabajando en local (sin Docker para las comprobaciones)
 
@@ -85,6 +101,7 @@ Si se tiene Node.js 26 y npm instalados en el ordenador, se puede ejecutar `npm 
 | --- | --- | --- |
 | Instalar dependencias | `npm ci` | `npm ci` |
 | **Type-check** | `npm run type-check` | `npm run type-check` |
+| **Type-check de tests** | `npm run type-check:tests` | — |
 | Build | `npm run build` | `npm run build` |
 | Lint | — | `npm run lint` |
 | Tests | `npm test` | — |
@@ -93,10 +110,11 @@ Para realizar estas comprobaciones en local sin cambiar de carpeta, también se 
 
 ```bash
 npm --prefix Backend run type-check
+npm --prefix Backend run type-check:tests
 npm --prefix Frontend run type-check
 ```
 
-No hay `package.json` en la raíz. Los tests que necesiten la base de datos requerirán además una conexión a PostgreSQL. **Para arrancar la aplicación completa, usar Docker:** PostgreSQL no tiene publicado su puerto al ordenador por defecto y el backend local necesitaría una configuración adicional. No se recomienda iniciar dos servidores a la vez en el mismo puerto.
+No hay `package.json` en la raíz. Los tests del backend requieren configurar las variables de entorno, y los de integración necesitan además una conexión a PostgreSQL. Por eso se recomienda ejecutarlos dentro de Docker. **Para arrancar la aplicación completa, usar Docker:** PostgreSQL no tiene publicado su puerto al ordenador por defecto y el backend local necesitaría una configuración adicional. No se recomienda iniciar dos servidores a la vez en el mismo puerto.
 
 ### Comprobar la base de datos
 
@@ -131,6 +149,7 @@ Backend/
 │   ├── controllers/           # Gestionan peticiones y respuestas HTTP
 │   ├── docs/                  # Documentación de la API (Swagger)
 │   ├── middlewares/           # Autenticación, permisos y gestión de errores
+│   │   └── error.middleware.ts
 │   ├── models/                # Modelos Sequelize y asociaciones
 │   │   ├── booking.model.ts
 │   │   ├── location.model.ts
@@ -141,10 +160,15 @@ Backend/
 │   ├── routes/                # Endpoints y enrutador principal (router.ts)
 │   ├── services/              # Lógica de negocio: precios, capacidad, estados...
 │   ├── types/                 # Tipos e interfaces compartidos
-│   ├── utils/                 # Funciones auxiliares reutilizables
+│   ├── utils/                 # Funciones y clases auxiliares reutilizables
+│   │   └── HttpError.ts
 │   ├── validators/            # Validaciones de entrada con Express Validator
 │   └── index.ts               # Arranque y configuración de Express
-├── test/                      # Tests con Vitest y Supertest
+├── test/                      # Tests automatizados con Vitest
+│   ├── models/                # Tests unitarios de modelos y asociaciones
+│   ├── integration/           # Tests de integración con PostgreSQL
+│   ├── middlewares/           # Tests de middlewares HTTP
+│   └── tsconfig.json          # Configuración de TypeScript de los tests
 ├── .dockerignore
 ├── Dockerfile
 ├── package.json
@@ -170,7 +194,7 @@ Frontend/
 │   ├── hooks/                 # Hooks personalizados
 │   ├── layouts/               # Estructuras comunes de las páginas
 │   ├── pages/                 # Pantallas de la aplicación
-│   ├── router/                # Configuración de rutas con React Router DOM
+│   ├── router/                # Configuración de rutas con React Router
 │   ├── services/              # Peticiones HTTP al backend
 │   ├── styles/
 │   │   ├── style.css          # Estilos globales
@@ -250,7 +274,9 @@ No eliminar los `.gitkeep` de las demás carpetas que sigan vacías.
 
 - Usar TypeScript en ambos proyectos; `.tsx` si contiene JSX y `.ts` en el resto.
 - `PascalCase` en componentes, páginas y clases de modelos; `camelCase` en funciones y variables; `snake_case` en las columnas SQL y atributos de los modelos existentes.
-- Utilizar `import type` para importar exclusivamente tipos. Escribir comentarios útiles para que los compañeros entiendan el código.
+- Escribir los nombres de las variables y funciones en inglés (por ejemplo, `availableTrips`, `createBooking`).
+- Escribir los comentarios del código en español, de forma clara y útil para que los compañeros entiendan la lógica.
+- Utilizar `import type` para importar exclusivamente tipos.
 
 ### Modelos, asociaciones y base de datos
 
@@ -268,6 +294,55 @@ import { User, Trip } from "../models/models.ts";
 | Booking | `trip`, `client` |
 
 No modificar modelos, asociaciones o scripts SQL sin comentarlo con el equipo. Las tablas se crean mediante SQL: **no utilizar `connection.sync()`** para crearlas o modificarlas. No exponer `password_hash` ni secretos en las respuestas de la API. Acordar los datos que devuelven los endpoints entre backend y frontend.
+
+### Gestión centralizada de errores
+
+El backend dispone de un sistema común de gestión de errores:
+
+- `utils/HttpError.ts`: clase para generar errores personalizados con un código HTTP y un mensaje.
+- `middlewares/error.middleware.ts`: contiene `notFound` y `errorHandler`.
+- `notFound`: gestiona las peticiones a rutas inexistentes.
+- `errorHandler`: centraliza los errores personalizados, de Sequelize, de Express y los errores inesperados.
+
+Para lanzar un error controlado desde un servicio, controlador o middleware, utilizar `HttpError`.
+
+```typescript
+import { HttpError } from "../utils/HttpError.ts";
+
+// Comprobar que el transportista está verificado
+if (carrier.verification_status !== "verified") {
+    throw new HttpError(403, "El transportista no está verificado");
+}
+```
+
+Códigos HTTP habituales:
+
+| Código | Significado |
+| --- | --- |
+| 400 | Datos incorrectos o petición no válida |
+| 401 | Usuario no autenticado |
+| 403 | Usuario sin permisos |
+| 404 | Recurso o ruta no encontrada |
+| 409 | Conflicto con los datos o el estado de un recurso |
+| 413 | Tamaño de la petición superior al permitido |
+| 415 | Formato o codificación no admitidos |
+| 500 | Error interno del servidor |
+
+Las respuestas gestionadas por el middleware de errores tendrán el siguiente formato JSON:
+
+```json
+{
+    "error": "El transportista no está verificado"
+}
+```
+
+- Lanzar los errores controlados mediante `throw new HttpError(...)`.
+- No duplicar la gestión de errores en cada controlador.
+- Si se captura un error mediante `try/catch` en un controlador y no se puede resolver, delegarlo mediante `next(error)`.
+- No exponer detalles internos del servidor, consultas SQL ni información sensible al frontend.
+- Registrar todas las rutas antes de `notFound` y mantener `errorHandler` siempre como último middleware en `index.ts`.
+
+Los errores inesperados se registran en el servidor y devuelven un mensaje genérico al cliente. Si la respuesta HTTP ya se ha iniciado, el middleware delega el error en Express sin intentar enviar otra respuesta.
 
 ### Estilos CSS y metodología BEM
 
@@ -329,7 +404,7 @@ El logo está en `src/assets/logos/trackgo-logo.webp` y el favicon en `public/fa
 
 ### Antes de subir cambios
 
-- Ejecutar el `type-check` y las comprobaciones correspondientes a la funcionalidad.
+- Ejecutar el `type-check` y las comprobaciones correspondientes a la funcionalidad. Si se ha modificado el backend o sus tests, ejecutar también `type-check:tests` y los tests afectados; comprobar todos los tests antes de integrar en `dev`.
 - Revisar `git status` y los archivos que se van a subir. No subir `.env`, `node_modules`, `dist`, `coverage` ni credenciales.
 - Si se han cambiado dependencias, incluir los cambios de `package.json` y `package-lock.json`.
 - Trabajar desde una rama de tarea creada a partir de `dev`, no directamente sobre `main` o `dev`.

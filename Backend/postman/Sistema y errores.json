@@ -1,0 +1,110 @@
+{
+	"info": {
+		"_postman_id": "1cc9ee27-d6f4-4529-9391-7f297c6f1792",
+		"name": "TrackGo",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "34826687"
+	},
+	"item": [
+		{
+			"name": "Sistema",
+			"item": [
+				{
+					"name": "Health",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/health",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"health"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Gestión de errores",
+			"item": [
+				{
+					"name": "Ruta inexistente (404)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/ruta-inexistente",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"ruta-inexistente"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "JSON inválido (400)",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"origin_id\": 1057\n    \"destination_id\": 4455\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/ruta-inexistente",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"ruta-inexistente"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": ""
+		}
+	]
+}
