@@ -89,7 +89,7 @@ El backend dispone de tests con Vitest: pruebas unitarias de los modelos y sus a
 | Tests en modo watch | `sudo docker compose exec backend npm run test:watch` |
 | Cobertura de tests | `sudo docker compose exec backend npm run test:coverage` |
 
-Los tests unitarios validan los modelos en memoria. Los tests del middleware de errores utilizan una aplicación Express de prueba y no necesitan una conexión a PostgreSQL. Los tests de integración con la base de datos necesitan PostgreSQL levantado y el catálogo de municipios inicializado. Estos últimos utilizan transacciones con rollback para no dejar registros de prueba persistentes. Usar únicamente la base de datos local de desarrollo, nunca producción. Las secuencias de identificadores pueden avanzar aunque se haga rollback.
+Los tests unitarios validan los modelos en memoria. Los tests de los middlewares de errores y de validación de peticiones utilizan aplicaciones Express de prueba y Supertest, sin necesidad de una conexión a PostgreSQL. Los tests del middleware de validación también comprueban directamente la delegación de peticiones y errores mediante `next()`. Los tests de integración con la base de datos necesitan PostgreSQL levantado y el catálogo de municipios inicializado. Estos últimos utilizan transacciones con rollback para no dejar registros de prueba persistentes. Usar únicamente la base de datos local de desarrollo, nunca producción. Las secuencias de identificadores pueden avanzar aunque se haga rollback.
 
 No es necesario reconstruir Docker al añadir o modificar tests ni ejecutar `npm run build` para probarlos. Swagger y JSDoc siguen pendientes de configurar.
 
@@ -148,8 +148,9 @@ Backend/
 │   ├── config/                # Conexión a BD y variables de entorno
 │   ├── controllers/           # Gestionan peticiones y respuestas HTTP
 │   ├── docs/                  # Documentación de la API (Swagger)
-│   ├── middlewares/           # Autenticación, permisos y gestión de errores
-│   │   └── error.middleware.ts
+│   ├── middlewares/           # Autenticación, permisos, validación y gestión de errores
+│   │   ├── error.middleware.ts
+│   │   └── validation.middleware.ts
 │   ├── models/                # Modelos Sequelize y asociaciones
 │   │   ├── booking.model.ts
 │   │   ├── location.model.ts
@@ -168,6 +169,8 @@ Backend/
 │   ├── models/                # Tests unitarios de modelos y asociaciones
 │   ├── integration/           # Tests de integración con PostgreSQL
 │   ├── middlewares/           # Tests de middlewares HTTP
+│   │   ├── error.middleware.test.ts
+│   │   └── validation.middleware.test.ts
 │   └── tsconfig.json          # Configuración de TypeScript de los tests
 ├── .dockerignore
 ├── Dockerfile
@@ -343,6 +346,208 @@ Las respuestas gestionadas por el middleware de errores tendrán el siguiente fo
 - Registrar todas las rutas antes de `notFound` y mantener `errorHandler` siempre como último middleware en `index.ts`.
 
 Los errores inesperados se registran en el servidor y devuelven un mensaje genérico al cliente. Si la respuesta HTTP ya se ha iniciado, el middleware delega el error en Express sin intentar enviar otra respuesta.
+
+### Validación centralizada de peticiones
+
+El backend utiliza Express Validator (`express-validator`) para comprobar los datos de entrada de las peticiones HTTP. Para evitar duplicar código entre las distintas funcionalidades, se dispone de un middleware común encargado de gestionar los resultados de las validaciones.
+
+- `validators/`: contiene los validadores específicos de cada funcionalidad (usuarios, municipios, viajes, reservas...).
+- `middlewares/validation.middleware.ts`: contiene la función reutilizable `validateRequest`.
+- `utils/HttpError.ts`: permite generar el error HTTP correspondiente cuando los datos no son válidos.
+- `middlewares/error.middleware.ts`: centraliza el envío de las respuestas de error mediante `errorHandler`.
+
+**Cada funcionalidad debe definir sus propias reglas de validación, pero todas deben utilizar el middleware común `validateRequest` para gestionar sus resultados.**
+
+#### Separación de responsabilidades
+
+| Capa | Responsabilidad |
+| --- | --- |
+| Validator | Comprobar los datos de entrada: campos obligatorios, tipos, formatos, longitudes y rangos permitidos. |
+| `validateRequest` | Recoger los errores de Express Validator y delegarlos al sistema centralizado de gestión de errores. |
+| Controller | Gestionar la petición HTTP una vez superadas las validaciones. |
+| Service | Comprobar las reglas de negocio y gestionar las operaciones de la funcionalidad. |
+| `errorHandler` | Generar la respuesta HTTP correspondiente cuando se produce un error. |
+
+Las validaciones de entrada no sustituyen a las comprobaciones de negocio. Por ejemplo, comprobar que un identificador es un entero positivo corresponde al validator, mientras que comprobar que el registro existe en la base de datos corresponde al service, utilizando el repository.
+
+#### Funcionamiento del middleware común
+
+La función `validateRequest`:
+
+1. Recupera los resultados de las validaciones mediante `validationResult(req)`.
+2. Comprueba si existen errores de validación.
+3. Obtiene únicamente el primer error de cada campo.
+4. Agrupa los mensajes de error, separándolos mediante punto y coma.
+5. Si un mensaje no es una cadena de texto, utiliza el mensaje genérico `Hay datos que no son válidos`.
+6. Si existen errores, genera un `HttpError` con código HTTP 400 y lo delega mediante `next(error)`.
+7. Si no existen errores, ejecuta `next()` para continuar con la petición.
+
+El middleware no envía directamente ninguna respuesta HTTP. Esta responsabilidad corresponde a `errorHandler`.
+
+#### Ejemplo de creación de un validator
+
+Cada funcionalidad tendrá su propio archivo dentro de `validators/`, siguiendo la convención de nombres del proyecto. Los siguientes ejemplos son ilustrativos, no archivos existentes del proyecto.
+
+Ejemplo genérico de un validator en `validators/example.validator.ts`:
+
+```typescript
+import { body } from "express-validator";
+
+
+// ---------------------- VALIDACIÓN DE DATOS -------------------- //
+
+// Definir las reglas de validación de la petición
+const createExampleValidator = [
+
+    body("name")
+        .isString()
+        .withMessage("El nombre debe ser una cadena de texto")
+        .bail()
+        .trim()
+        .notEmpty()
+        .withMessage("El nombre es obligatorio"),
+
+    body("quantity")
+        .isInt({ min: 1 })
+        .withMessage("La cantidad debe ser un entero positivo")
+];
+
+
+export {
+    createExampleValidator
+};
+```
+
+El método `.bail()` permite detener las validaciones posteriores de una cadena cuando una comprobación anterior ha fallado. Utilizarlo cuando las siguientes validaciones dependan de que el dato tenga un tipo o formato determinado.
+
+Los mensajes de validación deben escribirse en español y ser claros para el usuario. Tener en cuenta que `.isInt()` también puede aceptar cadenas que representan enteros; si se necesita exigir un número JSON o convertir el valor, definir esa regla explícitamente.
+
+#### Utilización del middleware en las rutas
+
+Desde el archivo de rutas correspondiente, importar el validator específico y el middleware común `validateRequest`.
+
+Ejemplo genérico en `routes/example.routes.ts`:
+
+```typescript
+import { Router } from "express";
+
+import { createExampleController } from "../controllers/example.controller.ts";
+import { createExampleValidator } from "../validators/example.validator.ts";
+import { validateRequest } from "../middlewares/validation.middleware.ts";
+
+
+// ---------------------- RUTAS DE EJEMPLO -------------------- //
+
+const exampleRouter = Router();
+
+// Crear un recurso
+exampleRouter.post(
+    "/",
+    createExampleValidator,
+    validateRequest,
+    createExampleController
+);
+
+
+export default exampleRouter;
+```
+
+**El orden de ejecución es importante:** primero se ejecutan las reglas de validación, después `validateRequest` y, únicamente si los datos son válidos, el controller.
+
+En las rutas protegidas, registrar también los middlewares de autenticación y permisos antes de los validadores, cuando corresponda.
+
+Flujo de una petición válida:
+
+```text
+Petición HTTP
+    ↓
+Autenticación y permisos (si corresponde)
+    ↓
+Validator específico
+    ↓
+validateRequest
+    ↓
+Controller
+    ↓
+Service
+    ↓
+Repository (si corresponde)
+```
+
+Flujo de una petición con errores de validación:
+
+```text
+Petición HTTP
+    ↓
+Autenticación y permisos (si corresponde)
+    ↓
+Validator específico
+    ↓
+validateRequest
+    ↓
+next(new HttpError(400, mensaje))
+    ↓
+errorHandler
+    ↓
+Respuesta HTTP 400
+```
+
+#### Formato de los errores de validación
+
+Los errores de validación mantienen el mismo formato JSON que el resto de los errores de la API.
+
+Ejemplo de respuesta con un campo incorrecto (HTTP 400):
+
+```json
+{
+    "error": "El nombre es obligatorio"
+}
+```
+
+Ejemplo de respuesta con varios campos incorrectos (HTTP 400):
+
+```json
+{
+    "error": "El nombre es obligatorio; La cantidad debe ser un entero positivo"
+}
+```
+
+De esta forma, el frontend recibe un formato de error común independientemente de la funcionalidad que esté utilizando.
+
+#### Convenciones de validación
+
+- Definir las reglas de validación de cada funcionalidad en su archivo `*.validator.ts`.
+- Utilizar siempre `validateRequest` después de los validadores de Express Validator.
+- No duplicar la función `validationResult(req)` ni su gestión de errores en cada validator.
+- No enviar respuestas HTTP directamente desde los validadores.
+- No duplicar la gestión de errores en los controllers.
+- Utilizar `HttpError` para los errores controlados derivados de las reglas de negocio.
+- Validar en el backend aunque los datos también se hayan validado en el frontend.
+- No confiar únicamente en los datos recibidos desde el cliente.
+- No incluir información sensible ni detalles internos del servidor en los mensajes de validación.
+
+#### Tests del middleware de validación
+
+El archivo `Backend/test/middlewares/validation.middleware.test.ts` contiene los tests comunes del middleware de validación.
+
+Estos tests comprueban:
+
+- Que las peticiones con datos válidos pueden continuar.
+- Que los errores de validación generan una respuesta HTTP 400.
+- Que se agrupan correctamente los errores de distintos campos.
+- Que únicamente se devuelve el primer error de cada campo.
+- Que se utiliza un mensaje genérico cuando el mensaje de error no es una cadena de texto.
+- Que `next()` se ejecuta una única vez y sin argumentos cuando no existen errores.
+- Que se delega un `HttpError` mediante `next(error)` una única vez cuando existen errores.
+
+Para ejecutar únicamente estos tests desde la raíz del proyecto:
+
+```bash
+sudo docker compose exec backend npm test -- test/middlewares/validation.middleware.test.ts
+```
+
+Los tests comunes del middleware no sustituyen a los tests específicos de cada validator. Cada funcionalidad debe comprobar también sus propias reglas de validación.
+
 
 ### Estilos CSS y metodología BEM
 
