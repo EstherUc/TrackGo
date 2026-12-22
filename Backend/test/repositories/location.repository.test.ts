@@ -5,7 +5,7 @@ const mockFindAll = vi.fn();
 const mockFindByPk = vi.fn();
 const mockEscape = vi.fn((val: string) => `'${val.replace(/'/g, "''")}'`);
 
-vi.mock("../src/models/models.ts", () => ({
+vi.mock("../../src/models/models.ts", () => ({
     Location: {
         findAll: mockFindAll,
         findByPk: mockFindByPk,
@@ -20,7 +20,7 @@ const {
     findLocationById,
     normalizeSearchText,
     searchLocations
-} = await import("../src/repositories/location.repository.ts");
+} = await import("../../src/repositories/location.repository.ts");
 
 describe("location.repository", () => {
     beforeEach(() => {

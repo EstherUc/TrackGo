@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { param, query, validationResult } from "express-validator";
 import { MAX_LOCATIONS_LIMIT } from "../types/location.types.ts";
+import { HttpError } from "../utils/HttpError.ts";
 
 export const searchLocationsValidator = [
     query("search")
@@ -47,22 +48,17 @@ export const locationIdValidator = [
 ];
 
 /**
- * Middleware que devuelve 400 con el detalle de los errores de validación si los hay.
+ * Middleware que traslada el primer error de validación al errorHandler como 400.
  */
 export function handleValidationErrors(
     req: Request,
-    res: Response,
+    _res: Response,
     next: NextFunction
 ): void {
     const result = validationResult(req);
     if (!result.isEmpty()) {
-        res.status(400).json({
-            message: "Parámetros de búsqueda inválidos",
-            errors: result.array().map((error) => ({
-                field: error.type === "field" ? error.path : "unknown",
-                message: String(error.msg)
-            }))
-        });
+        const [firstError] = result.array();
+        next(new HttpError(400, String(firstError.msg)));
         return;
     }
 

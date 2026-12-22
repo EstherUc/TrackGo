@@ -1,21 +1,23 @@
 import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { LocationDTO } from "../src/types/location.types.ts";
+import type { LocationDTO } from "../../src/types/location.types.ts";
 
 const mockSearchLocations = vi.fn();
 const mockFindLocationById = vi.fn();
 
-vi.mock("../src/repositories/location.repository.ts", () => ({
+vi.mock("../../src/repositories/location.repository.ts", () => ({
     searchLocations: mockSearchLocations,
     findLocationById: mockFindLocationById
 }));
 
-const { default: router } = await import("../src/routes/router.ts");
+const { default: router } = await import("../../src/routes/router.ts");
+const { errorHandler } = await import("../../src/middlewares/error.middleware.ts");
 
 const app = express();
 app.use(express.json());
 app.use("/", router);
+app.use(errorHandler);
 
 const MADRID: LocationDTO = {
     id: 4215,
@@ -153,8 +155,7 @@ describe("API de municipios (P1-01)", () => {
             for (const badLimit of badLimits) {
                 const res = await request(app).get("/locations").query({ limit: badLimit });
                 expect(res.status).toBe(400);
-                expect(res.body.message).toBe("Parámetros de búsqueda inválidos");
-                expect(res.body.errors[0].field).toBe("limit");
+                expect(res.body.error).toMatch(/'limit'/);
             }
             expect(mockSearchLocations).not.toHaveBeenCalled();
         });
@@ -162,15 +163,15 @@ describe("API de municipios (P1-01)", () => {
         it("rechaza name, province o search vacíos o demasiado largos con 400", async () => {
             const resEmptyName = await request(app).get("/locations").query({ name: "   " });
             expect(resEmptyName.status).toBe(400);
-            expect(resEmptyName.body.errors[0].field).toBe("name");
+            expect(resEmptyName.body.error).toMatch(/'name'/);
 
             const resEmptyProvince = await request(app).get("/locations").query({ province: "" });
             expect(resEmptyProvince.status).toBe(400);
-            expect(resEmptyProvince.body.errors[0].field).toBe("province");
+            expect(resEmptyProvince.body.error).toMatch(/'province'/);
 
             const resEmptySearch = await request(app).get("/locations").query({ search: "  " });
             expect(resEmptySearch.status).toBe(400);
-            expect(resEmptySearch.body.errors[0].field).toBe("search");
+            expect(resEmptySearch.body.error).toMatch(/'search'/);
 
             const resLongName = await request(app)
                 .get("/locations")
@@ -199,7 +200,7 @@ describe("API de municipios (P1-01)", () => {
 
             expect(res.status).toBe(500);
             expect(res.body).toEqual({
-                message: "Error interno del servidor al buscar municipios"
+                error: "Error interno del servidor"
             });
             errorSpy.mockRestore();
         });
@@ -222,14 +223,14 @@ describe("API de municipios (P1-01)", () => {
             const res = await request(app).get("/locations/999999");
 
             expect(res.status).toBe(404);
-            expect(res.body).toEqual({ message: "Municipio no encontrado" });
+            expect(res.body).toEqual({ error: "Municipio no encontrado" });
         });
 
         it("devuelve 400 cuando el ID no es un entero positivo", async () => {
             for (const badId of ["abc", "0", "-3"]) {
                 const res = await request(app).get(`/locations/${badId}`);
                 expect(res.status).toBe(400);
-                expect(res.body.errors[0].field).toBe("id");
+                expect(res.body.error).toMatch(/identificador/);
             }
             expect(mockFindLocationById).not.toHaveBeenCalled();
         });
