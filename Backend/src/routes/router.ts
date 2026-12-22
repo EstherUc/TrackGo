@@ -1,15 +1,15 @@
-import { Router, type Request, type Response} from "express";
+import { Router, type Request, type Response } from "express";
+import locationRouter from "./location.routes.ts";
 
-
-
-//enrutador principal
+// Enrutador principal
 const router = Router();
 
-//ruta para comprobar que la API responde
+// Ruta para comprobar que la API responde
 router.get("/health", (req: Request, res: Response) => {
-  res.json({ message: "La API está funcionando" });
+    res.json({ message: "La API está funcionando" });
 });
 
-
+// Catálogo y búsqueda de municipios
+router.use("/locations", locationRouter);
 
 export default router;
