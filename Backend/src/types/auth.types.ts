@@ -7,3 +7,8 @@ export interface RegisterDTO {
     password: string;
     role: Extract<UserRole, "client" | "carrier">;//solo esas dos del tipo UserRole
 }
+
+export interface LoginDTO {
+    email: string;
+    password: string;
+}
