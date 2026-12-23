@@ -5,7 +5,8 @@ import router from "./routes/router.ts";
 import cookieParser from "cookie-parser";
 import connection from "./config/db.ts";
 import { notFound, errorHandler } from "./middlewares/error.middleware.ts";
-
+//Inicializa asociaciones entre modelos
+import "./models/models.ts";
 
 const PORT = 3000;
 

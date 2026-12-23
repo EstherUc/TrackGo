@@ -1,0 +1,272 @@
+{
+	"info": {
+		"_postman_id": "0599b17b-fbcf-4b5b-98db-1f8f4cee0cc6",
+		"name": "TrackGo",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "60372912"
+	},
+	"item": [
+		{
+			"name": "Bookings",
+			"item": [
+				{
+					"name": "Listar reservas",
+					"protocolProfileBehavior": {
+						"disableBodyPruning": true
+					},
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "5",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "client",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/bookings",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Listar una reserva",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "5",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "client",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:3000/bookings/1",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings",
+								"1"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Crear una reserva cliente",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "5",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "client",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"trip_id\": 1,\n    \"cargo_description\": \"Transporte de material informático 1\",\n    \"volume_l\": 500,\n    \"weight_g\": 25000\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/bookings",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Modificar una reserva cliente",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "5",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "client",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"cargo_description\": \"Transporte de material informático 2\",\n    \"volume_l\": 750,\n    \"weight_g\": 30000\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/bookings/5",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings",
+								"5"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Confirmar una reserva transportista",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "3",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "carrier",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:3000/bookings/5/confirm",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings",
+								"5",
+								"confirm"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Cancelar una reserva cliente",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "5",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "client",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:3000/bookings/5/cancel",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings",
+								"5",
+								"cancel"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Rechazar una reserva transportista",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "2",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "carrier",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/bookings/6/reject",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings",
+								"6",
+								"reject"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}
