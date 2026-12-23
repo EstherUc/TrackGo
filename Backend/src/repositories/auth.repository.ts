@@ -22,3 +22,11 @@ export async function findUserByEmail(email: string): Promise<User | null> {
 export async function createUser(data: CreateUserData): Promise<User> {
     return await User.create(data);
 }
+
+export async function findUserByEmailWithPassword(
+    email: string
+): Promise<User | null> {
+    return await User.unscoped().findOne({
+        where: { email }
+    });
+}
