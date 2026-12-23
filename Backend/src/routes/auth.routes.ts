@@ -1,12 +1,12 @@
 import { Router } from "express";
 import authApiController from "../controllers/auth.controller.ts";
 
-import { registerValidator } from "../validators/auth.validators.ts";
+import { registerValidator, loginValidator } from "../validators/auth.validators.ts";
 import { validateRequest } from "../middlewares/validation.middleware.ts";
 const AuthRouter = Router();
 /**
  * @openapi
- * /api/auth/register:
+ * /auth/register:
  *   post:
  *     tags:
  *       - Auth
@@ -57,7 +57,7 @@ AuthRouter.post("/register", registerValidator, validateRequest, authApiControll
 
 /**
  * @openapi
- * /api/auth/login:
+ * /auth/login:
  *   post:
  *     summary: Iniciar sesión
  *     tags:
@@ -88,5 +88,5 @@ AuthRouter.post("/register", registerValidator, validateRequest, authApiControll
  *       500:
  *         description: Error interno del servidor
  */
-AuthRouter.post("/login", authApiController.loginUser);
+AuthRouter.post("/login", loginValidator, validateRequest, authApiController.loginUser);
 export default AuthRouter;

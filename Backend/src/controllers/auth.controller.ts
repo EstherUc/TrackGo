@@ -81,70 +81,56 @@ async function loginUser(
     req: Request<{}, {}, LoginDTO>,
     res: Response
 ): Promise<void> {
+    // 1. Recuperar únicamente los datos validados
+    const data = matchedData(req, {
+        locations: ["body"]
+    });
 
-    try {
-        const { email, password } = req.body;
-        if (
-            typeof email !== "string" ||
-            typeof password !== "string" ||
-            !email.trim() ||
-            !password.trim()
-        ) {
-            res.status(400).json({
-                ok: false,
-                message: "El email y la contraseña son obligatorios"
-            });
-            return;
-        }
-
-        const normalizedEmail = email.trim().toLowerCase();
-        const user = await findUserByEmailWithPassword(normalizedEmail);
-        if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-            res.status(401).json({
-                ok: false,
-                message: "Credenciales incorrectas"
-            });
-            return;
-        }
-
-        // GENERAR PAYLOAD
-        const payload = {
-            _id: user.id.toString()
-        };
-
-        // GENERAR TOKEN
-        const token = jwt.sign(payload, env.JWT_SECRET, {
-            expiresIn: "24h"
-        });
-
-        // GUARDAR TOKEN EN COOKIE
-        res.cookie("token", token, {
-            ...TOKEN_COOKIE_OPTIONS,
-            maxAge: TOKEN_DURATION_MS
-        });
-
-        // DEVOLVER RESPUESTA
-        res.status(200).json({
-            ok: true,
-            message: "Inicio de sesión correcto",
-            data: {
-                id: user.id,
-                name: user.name,
-                company_name: user.company_name,
-                email: user.email,
-                role: user.role,
-                verification_status: user.verification_status
-            }
-        });
-    } catch (error) {
-        console.error("Error al iniciar sesión:", error);
-
-        res.status(500).json({
-            ok: false,
-            message: "Error interno al iniciar sesión"
-        });
-        return;
+    // 2. Comprobar los tipos
+    if (
+        typeof data.email !== "string" ||
+        typeof data.password !== "string"
+    ) {
+        throw new HttpError(400, "El email y la contraseña son obligatorios");
     }
+
+    const { email, password } = data;
+
+    const user = await findUserByEmailWithPassword(email);
+
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+        throw new HttpError(401, "Credenciales incorrectas");
+    }
+
+    // GENERAR PAYLOAD
+    const payload = {
+        _id: user.id.toString()
+    };
+
+    // GENERAR TOKEN
+    const token = jwt.sign(payload, env.JWT_SECRET, {
+        expiresIn: "24h"
+    });
+
+    // GUARDAR TOKEN EN COOKIE
+    res.cookie("token", token, {
+        ...TOKEN_COOKIE_OPTIONS,
+        maxAge: TOKEN_DURATION_MS
+    });
+
+    // DEVOLVER RESPUESTA
+    res.status(200).json({
+        ok: true,
+        message: "Inicio de sesión correcto",
+        data: {
+            id: user.id,
+            name: user.name,
+            company_name: user.company_name,
+            email: user.email,
+            role: user.role,
+            verification_status: user.verification_status
+        }
+    });
 
 }
 
