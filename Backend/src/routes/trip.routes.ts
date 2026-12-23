@@ -1,8 +1,8 @@
 import { Router } from "express";
-//import type { RequestHandler } from "express";
 import { publishTripController } from "../controllers/trip.controller.ts";
 import { publishTripValidator } from "../validators/trip.validator.ts";
 import { validateRequest } from "../middlewares/validation.middleware.ts";
+import isAuthenticated from "../middlewares/isAuthenticated.middleware.ts";
 
 
 
@@ -12,7 +12,7 @@ const tripRouter = Router();
 
 // Publicar un viaje
 // TODO: incorporar los middlewares de autenticación y permisos
-tripRouter.post( "/", publishTripValidator, validateRequest, publishTripController);
+tripRouter.post( "/", isAuthenticated, publishTripValidator, validateRequest, publishTripController);
 
 
 
