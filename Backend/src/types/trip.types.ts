@@ -1,3 +1,4 @@
+import type { TripStatus } from "../models/trip.model.ts";
 
 // ---------------------- PUBLICACIÓN DE VIAJES -------------------- //
 
@@ -23,3 +24,34 @@ export type CreateTripData =
                                                             departure_at: Date; //fecha salida convertida a Date
                                                             arrival_at: Date;   // fecha llegada convertida a Date
                                                         }
+
+
+
+// ---------------------- CONSULTA DE MIS VIAJES -------------------- //
+
+// Campos permitidos para ordenar los viajes
+export type MyTripsSortBy = "departure_at" | "origin" | "destination";
+
+
+// Dirección de ordenación
+export type MyTripsSortOrder = "asc" | "desc";
+
+
+// Filtros y opciones para consultar los viajes del transportista
+export type MyTripsFilters = {
+
+    status?: TripStatus;                //Filtrar por estado del viaje
+    origin_id?: number;                 //Filtrar por municipio de origen.
+    destination_id?: number;            //Filtrar por municipio de destino
+
+    departure_from?: Date;              //Fecha mínima de salida
+    departure_to?: Date;                //Fecha máxima de salida
+
+    upcoming?: boolean;                 //Mostrar únicamente viajes publicados cuya salida sea futura
+
+    page: number;                       //Página solicitada
+    limit: number;                      //Número de resultados por página
+
+    sort_by: MyTripsSortBy;             //Campo por el que ordenar
+    sort_order: MyTripsSortOrder;       //Dirección de ordenación
+};
