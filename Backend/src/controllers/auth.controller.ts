@@ -1,48 +1,51 @@
-import type { Request, Response } from "express";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import type { Request, Response } from "express";
+import type { CookieOptions } from "express";
+import { matchedData } from "express-validator";
+import { env } from "../config/env.ts";
 
-import type { RegisterDTO } from "../types/auth.types.ts";
-import { findUserByEmail, createUser } from "../repositories/auth.repository.ts";
+import type { RegisterDTO, LoginDTO } from "../types/auth.types.ts";
+import { findUserByEmail, createUser, findUserByEmailWithPassword } from "../repositories/auth.repository.ts";
+import { HttpError } from "../utils/HttpError.ts";
+
+// Opciones de la cookie del token (las mismas al crearla y al borrarla)
+const TOKEN_COOKIE_OPTIONS: CookieOptions = {
+    httpOnly: true, // el JavaScript del navegador no puede leerla (protege frente a XSS)
+    sameSite: "strict", // solo se envía desde nuestra propia web (protege frente a CSRF)
+    secure: env.NODE_ENV === "production", // solo por HTTPS en producción (en local no hay HTTPS)
+};
+const TOKEN_DURATION_MS = 24 * 60 * 60 * 1000; // 24 horas, igual que el token
+
 
 async function registerUser(
     req: Request<{}, {}, RegisterDTO>,
     res: Response
 ): Promise<void> {
-    const { name, company_name, email, password, role } = req.body;
 
-    // 1. Validar campos
+    // 1. Recuperar únicamente los datos validados
+    const data = matchedData(req, {
+        locations: ["body"]
+    });
+
     if (
-        typeof name !== "string" ||
-        typeof company_name !== "string" ||
-        typeof email !== "string" ||
-        typeof password !== "string" ||
-        !name.trim() ||
-        !company_name.trim() ||
-        !email.trim() ||
-        !password.trim() ||
-        (role !== "client" && role !== "carrier")
+        typeof data.name !== "string" ||
+        typeof data.company_name !== "string" ||
+        typeof data.email !== "string" ||
+        typeof data.password !== "string" ||
+        (data.role !== "client" && data.role !== "carrier")
     ) {
-        res.status(400).json({
-            ok: false,
-            message: "Todos los campos son obligatorios"
-        });
-        return;
+        throw new HttpError(400, "Los datos del registro no son válidos");
     }
 
-    // 2. Normalizar datos
-    const normalizedName = name.trim();
-    const normalizedCompanyName = company_name.trim();
-    const normalizedEmail = email.trim().toLowerCase();
+    const { name, company_name, email, password, role } = data;
+
 
     // 3. Comprobar si el email ya existe
-    const existingUser = await findUserByEmail(normalizedEmail);
+    const existingUser = await findUserByEmail(email);
 
     if (existingUser) {
-        res.status(409).json({
-            ok: false,
-            message: "El email ya está registrado"
-        });
-        return;
+        throw new HttpError(409, "El email ya está registrado");
     }
 
     // 4. Encriptar contraseña
@@ -50,9 +53,9 @@ async function registerUser(
 
     // 5. Crear usuario
     const user = await createUser({
-        name: normalizedName,
-        company_name: normalizedCompanyName,
-        email: normalizedEmail,
+        name,
+        company_name,
+        email,
         password_hash,
         role,
         verification_status: role === "carrier" ? "pending" : null,
@@ -63,7 +66,7 @@ async function registerUser(
     res.status(201).json({
         ok: true,
         message: "Usuario registrado correctamente",
-        user: {
+        data: {
             id: user.id,
             name: user.name,
             company_name: user.company_name,
@@ -74,4 +77,64 @@ async function registerUser(
     });
 }
 
-export default { registerUser }
+async function loginUser(
+    req: Request<{}, {}, LoginDTO>,
+    res: Response
+): Promise<void> {
+    // 1. Recuperar únicamente los datos validados
+    const data = matchedData(req, {
+        locations: ["body"]
+    });
+
+    // 2. Comprobar los tipos
+    if (
+        typeof data.email !== "string" ||
+        typeof data.password !== "string"
+    ) {
+        throw new HttpError(400, "El email y la contraseña son obligatorios");
+    }
+
+    const { email, password } = data;
+
+    const user = await findUserByEmailWithPassword(email);
+
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+        throw new HttpError(401, "Credenciales incorrectas");
+    }
+
+    // GENERAR PAYLOAD
+    const payload = {
+        _id: user.id.toString()
+    };
+
+    // GENERAR TOKEN
+    const token = jwt.sign(payload, env.JWT_SECRET, {
+        expiresIn: "24h"
+    });
+
+    // GUARDAR TOKEN EN COOKIE
+    res.cookie("token", token, {
+        ...TOKEN_COOKIE_OPTIONS,
+        maxAge: TOKEN_DURATION_MS
+    });
+
+    // DEVOLVER RESPUESTA
+    res.status(200).json({
+        ok: true,
+        message: "Inicio de sesión correcto",
+        data: {
+            id: user.id,
+            name: user.name,
+            company_name: user.company_name,
+            email: user.email,
+            role: user.role,
+            verification_status: user.verification_status
+        }
+    });
+
+}
+
+export default {
+    registerUser,
+    loginUser
+}

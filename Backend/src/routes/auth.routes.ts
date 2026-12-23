@@ -1,9 +1,20 @@
 import { Router } from "express";
 import authApiController from "../controllers/auth.controller.ts";
+
+import { registerValidator, loginValidator } from "../validators/auth.validators.ts";
+import { validateRequest } from "../middlewares/validation.middleware.ts";
+import isAuthenticated from "../middlewares/isAuthenticated.middleware.ts";
 const AuthRouter = Router();
+
+AuthRouter.get("/test-auth", isAuthenticated, (req, res) => {
+    res.json({
+        ok: true,
+        user: req.user
+    });
+});
 /**
  * @openapi
- * /api/auth/register:
+ * /auth/register:
  *   post:
  *     tags:
  *       - Auth
@@ -50,6 +61,40 @@ const AuthRouter = Router();
  *       409:
  *         description: El email ya está registrado.
  */
-AuthRouter.post("/register", authApiController.registerUser);
+AuthRouter.post("/register", registerValidator, validateRequest, authApiController.registerUser);
 
+/**
+ * @openapi
+ * /auth/login:
+ *   post:
+ *     summary: Iniciar sesión
+ *     tags:
+ *       - Auth
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - email
+ *               - password
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 example: juan@email.com
+ *               password:
+ *                 type: string
+ *                 example: Password123
+ *     responses:
+ *       200:
+ *         description: Inicio de sesión correcto. El token se guarda en una cookie.
+ *       400:
+ *         description: Email o contraseña ausentes
+ *       401:
+ *         description: Credenciales incorrectas
+ *       500:
+ *         description: Error interno del servidor
+ */
+AuthRouter.post("/login", loginValidator, validateRequest, authApiController.loginUser);
 export default AuthRouter;
