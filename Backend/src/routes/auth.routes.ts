@@ -3,7 +3,15 @@ import authApiController from "../controllers/auth.controller.ts";
 
 import { registerValidator, loginValidator } from "../validators/auth.validators.ts";
 import { validateRequest } from "../middlewares/validation.middleware.ts";
+import isAuthenticated from "../middlewares/isAuthenticated.middleware.ts";
 const AuthRouter = Router();
+
+AuthRouter.get("/test-auth", isAuthenticated, (req, res) => {
+    res.json({
+        ok: true,
+        user: req.user
+    });
+});
 /**
  * @openapi
  * /auth/register:

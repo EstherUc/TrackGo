@@ -30,3 +30,17 @@ export async function findUserByEmailWithPassword(
         where: { email }
     });
 }
+
+// BUSCAR USUARIO POR ID
+export async function findUserById(id: string): Promise<User | null> {
+    return await User.findByPk(id);
+}
+
+// BUSCAR DATOS DE AUTENTICACIÓN POR ID
+export async function findUserAuthDataById(
+    id: string
+): Promise<Pick<User, "id" | "role" | "verification_status"> | null> {
+    return await User.findByPk(id, {
+        attributes: ["id", "role", "verification_status"]
+    });
+}
