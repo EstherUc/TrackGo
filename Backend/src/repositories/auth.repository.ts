@@ -22,3 +22,25 @@ export async function findUserByEmail(email: string): Promise<User | null> {
 export async function createUser(data: CreateUserData): Promise<User> {
     return await User.create(data);
 }
+
+export async function findUserByEmailWithPassword(
+    email: string
+): Promise<User | null> {
+    return await User.unscoped().findOne({
+        where: { email }
+    });
+}
+
+// BUSCAR USUARIO POR ID
+export async function findUserById(id: string): Promise<User | null> {
+    return await User.findByPk(id);
+}
+
+// BUSCAR DATOS DE AUTENTICACIÓN POR ID
+export async function findUserAuthDataById(
+    id: string
+): Promise<Pick<User, "id" | "role" | "verification_status"> | null> {
+    return await User.findByPk(id, {
+        attributes: ["id", "role", "verification_status"]
+    });
+}
