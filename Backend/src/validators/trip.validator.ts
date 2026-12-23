@@ -1,4 +1,4 @@
-import { body } from "express-validator"; // Para seleccionar y validad una propiedad de req.body
+import { body, query } from "express-validator"; // Para seleccionar y validad una propiedad de req.body
 import type { ValidationChain } from "express-validator"; // Tipo de TypeScript que representa una cadena de validaciones
 
 
@@ -117,9 +117,123 @@ const publishTripValidator: ValidationChain[] = [
 ];
 
 
+// ---------------------- CONSULTA DE MIS VIAJES -------------------- //
+
+// Validaciones de los parámetros de consulta de los viajes del transportista
+const myTripsValidator: ValidationChain[] = [
+
+    // Validar el estado del viaje
+    query("status")
+        .optional()
+        .isString()
+        .withMessage("El estado del viaje debe ser un texto")
+        .bail()
+        .isIn(["published", "in_transit", "completed", "cancelled"])
+        .withMessage("El estado del viaje no es válido"),
+
+
+    // Validar el identificador del municipio de origen
+    query("origin_id")
+        .optional()
+        .isString()
+        .withMessage("El identificador del municipio de origen no es válido")
+        .bail()
+        .isInt({ min: 1, max: maxPostgresInteger })
+        .withMessage("El identificador del municipio de origen debe ser un entero positivo válido"),
+
+
+    // Validar el identificador del municipio de destino
+    query("destination_id")
+        .optional()
+        .isString()
+        .withMessage("El identificador del municipio de destino no es válido")
+        .bail()
+        .isInt({ min: 1, max: maxPostgresInteger })
+        .withMessage("El identificador del municipio de destino debe ser un entero positivo válido"),
+
+
+    // Validar la fecha mínima de salida
+    query("departure_from")
+        .optional()
+        .isString()
+        .withMessage("La fecha inicial debe ser un texto")
+        .bail()
+        .matches(tripDateTimePattern)
+        .withMessage("La fecha inicial debe incluir fecha, hora y zona horaria")
+        .bail()
+        .isISO8601({ strict: true, strictSeparator: true })
+        .withMessage("La fecha inicial no es válida"),
+
+
+    // Validar la fecha máxima de salida
+    query("departure_to")
+        .optional()
+        .isString()
+        .withMessage("La fecha final debe ser un texto")
+        .bail()
+        .matches(tripDateTimePattern)
+        .withMessage("La fecha final debe incluir fecha, hora y zona horaria")
+        .bail()
+        .isISO8601({ strict: true, strictSeparator: true })
+        .withMessage("La fecha final no es válida"),
+
+
+    // Validar el filtro de viajes futuros
+    query("upcoming")
+        .optional()
+        .isString()
+        .withMessage("El filtro de viajes futuros no es válido")
+        .bail()
+        .isIn(["true", "false"])
+        .withMessage("El filtro de viajes futuros debe ser true o false"),
+
+
+    // Validar el número de página
+    query("page")
+        .optional()
+        .isString()
+        .withMessage("El número de página no es válido")
+        .bail()
+        .isInt({ min: 1, max: maxPostgresInteger })
+        .withMessage("El número de página debe ser un entero positivo válido"),
+
+
+    // Validar el número de resultados por página
+    query("limit")
+        .optional()
+        .isString()
+        .withMessage("El límite de resultados no es válido")
+        .bail()
+        .isInt({ min: 1, max: 100 })
+        .withMessage("El límite de resultados debe ser un entero entre 1 y 100"),
+
+
+    // Validar el campo por el que ordenar los viajes
+    query("sort_by")
+        .optional()
+        .isString()
+        .withMessage("El campo de ordenación debe ser un texto")
+        .bail()
+        .isIn(["departure_at", "origin", "destination"])
+        .withMessage("Solo se puede ordenar por fecha de salida, origen o destino"),
+
+
+    // Validar la dirección de ordenación
+    query("sort_order")
+        .optional()
+        .isString()
+        .withMessage("La dirección de ordenación debe ser un texto")
+        .bail()
+        .isIn(["asc", "desc"])
+        .withMessage("La dirección de ordenación debe ser asc o desc")
+
+];
+
+
 
 
 export {
-    publishTripValidator
+    publishTripValidator,
+    myTripsValidator
 };
 
