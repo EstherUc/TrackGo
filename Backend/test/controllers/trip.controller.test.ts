@@ -23,7 +23,7 @@ vi.mock("../../src/services/trip.service.ts", () => ({
 // ---------------------- APLICACIÓN DE PRUEBA -------------------- //
 
 // Crear una aplicación Express con un usuario autenticado simulado
-function createTestApp(user?: { userId?: unknown }) {
+function createTestApp(user?: { id?: unknown }) {
 
     const app = express();
 
@@ -132,7 +132,7 @@ describe("Controlador de publicación de viajes", () => {
         async ({ value }) => {
         
             // Crear una aplicación con un identificador incorrecto
-            const app = createTestApp({ userId: value });
+            const app = createTestApp({ id: value });
         
             // Realizar la petición
             const response = await request(app)
@@ -156,7 +156,7 @@ describe("Controlador de publicación de viajes", () => {
     it("debe devolver 201 cuando el viaje se publica correctamente", async () => {
 
         // Crear una aplicación con un usuario autenticado
-        const app = createTestApp({ userId: carrierId });
+        const app = createTestApp({ id: carrierId });
 
         // Simular que el servicio publica correctamente el viaje
         vi.mocked(publishTrip).mockResolvedValue(createdTrip);
@@ -222,7 +222,7 @@ describe("Controlador de publicación de viajes", () => {
     it("debe gestionar correctamente un error controlado del servicio", async () => {
 
         // Crear una aplicación con un usuario autenticado
-        const app = createTestApp({ userId: carrierId });
+        const app = createTestApp({ id: carrierId });
 
         // Simular que el servicio lanza un error personalizado
         vi.mocked(publishTrip).mockRejectedValue(
@@ -250,7 +250,7 @@ describe("Controlador de publicación de viajes", () => {
     it("debe devolver 500 ante un error inesperado del servicio", async () => {
 
         // Crear una aplicación con un usuario autenticado
-        const app = createTestApp({ userId: carrierId });
+        const app = createTestApp({ id: carrierId });
         
         // Evitar mostrar en la consola el error provocado por el test
         const consoleSpy = vi.spyOn(console, "error")
