@@ -1,272 +1,366 @@
 {
 	"info": {
-		"_postman_id": "0599b17b-fbcf-4b5b-98db-1f8f4cee0cc6",
+		"_postman_id": "1cc9ee27-d6f4-4529-9391-7f297c6f1792",
 		"name": "TrackGo",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-		"_exporter_id": "60372912"
+		"_exporter_id": "34826687"
 	},
 	"item": [
 		{
-			"name": "Bookings",
+			"name": "Sistema",
 			"item": [
 				{
-					"name": "Listar reservas",
-					"protocolProfileBehavior": {
-						"disableBodyPruning": true
-					},
+					"name": "Health",
 					"request": {
 						"method": "GET",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
+						"header": [],
 						"url": {
-							"raw": "http://localhost:3000/bookings",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/health",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
-								"bookings"
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "Listar una reserva",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
-						"url": {
-							"raw": "http://localhost:3000/bookings/1",
-							"protocol": "http",
-							"host": [
-								"localhost"
-							],
-							"port": "3000",
-							"path": [
-								"bookings",
-								"1"
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "Crear una reserva cliente",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n    \"trip_id\": 1,\n    \"cargo_description\": \"Transporte de material informático 1\",\n    \"volume_l\": 500,\n    \"weight_g\": 25000\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "http://localhost:3000/bookings",
-							"protocol": "http",
-							"host": [
-								"localhost"
-							],
-							"port": "3000",
-							"path": [
-								"bookings"
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "Modificar una reserva cliente",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n    \"cargo_description\": \"Transporte de material informático 2\",\n    \"volume_l\": 750,\n    \"weight_g\": 30000\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "http://localhost:3000/bookings/5",
-							"protocol": "http",
-							"host": [
-								"localhost"
-							],
-							"port": "3000",
-							"path": [
-								"bookings",
-								"5"
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "Confirmar una reserva transportista",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "3",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "carrier",
-								"type": "text"
-							}
-						],
-						"url": {
-							"raw": "http://localhost:3000/bookings/5/confirm",
-							"protocol": "http",
-							"host": [
-								"localhost"
-							],
-							"port": "3000",
-							"path": [
-								"bookings",
-								"5",
-								"confirm"
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "Cancelar una reserva cliente",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
-						"url": {
-							"raw": "http://localhost:3000/bookings/5/cancel",
-							"protocol": "http",
-							"host": [
-								"localhost"
-							],
-							"port": "3000",
-							"path": [
-								"bookings",
-								"5",
-								"cancel"
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "Rechazar una reserva transportista",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "2",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "carrier",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "http://localhost:3000/bookings/6/reject",
-							"protocol": "http",
-							"host": [
-								"localhost"
-							],
-							"port": "3000",
-							"path": [
-								"bookings",
-								"6",
-								"reject"
+								"health"
 							]
 						}
 					},
 					"response": []
 				}
 			]
+		},
+		{
+			"name": "Gestión de errores",
+			"item": [
+				{
+					"name": "Ruta inexistente (404)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/ruta-inexistente",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"ruta-inexistente"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "JSON inválido (400)",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"origin_id\": 1057\n    \"destination_id\": 4455\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/ruta-inexistente",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"ruta-inexistente"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Auth",
+			"item": [
+				{
+					"name": "Login de un transportista verificado",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"laura.martin@trackgo.demo\",\n    \"password\": \"TrackGoDemo2027!\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"auth",
+								"login"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Login transportista autenticada pero verificación pending",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"marta.lopez@trackgo.demo\",\n    \"password\": \"TrackGoDemo2027!\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"auth",
+								"login"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Login usuario rol client",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"carlos.perez@trackgo.demo\",\n    \"password\": \"TrackGoDemo2027!\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"auth",
+								"login"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Comprobar el middleware de autenticación",
+					"protocolProfileBehavior": {
+						"disableBodyPruning": true
+					},
+					"request": {
+						"method": "GET",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": ""
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/test-auth",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"auth",
+								"test-auth"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Trips",
+			"item": [
+				{
+					"name": "Publicación de viajes",
+					"item": [
+						{
+							"name": "Pruebas de error",
+							"item": [
+								{
+									"name": "Publicar sin autenticación (401)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Publicar un viaje con datos inválidos (400)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Polígono industrial de Bolueta, Bilbao\",\n    \"delivery_point\": \"Centro logístico de Villaverde, Madrid\",\n    \"departure_at\": \"2027-01-20T08:00:00+01:00\",\n    \"arrival_at\": \"2027-01-20T13:30:00+01:00\",\n    \"capacity_l\": -10,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Publicar viaje transportista autenticado pero no verificado (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Polígono industrial de Bolueta, Bilbao\",\n    \"delivery_point\": \"Centro logístico de Villaverde, Madrid\",\n    \"departure_at\": \"2027-01-20T08:00:00+01:00\",\n    \"arrival_at\": \"2027-01-20T13:30:00+01:00\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Publicar como cliente(403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Polígono industrial de Bolueta, Bilbao\",\n    \"delivery_point\": \"Centro logístico de Villaverde, Madrid\",\n    \"departure_at\": \"2027-01-20T08:00:00+01:00\",\n    \"arrival_at\": \"2027-01-20T13:30:00+01:00\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Publicar un viaje correctamente",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Polígono industrial de Bolueta, Bilbao\",\n    \"delivery_point\": \"Centro logístico de Villaverde, Madrid\",\n    \"departure_at\": \"2027-01-20T08:00:00+01:00\",\n    \"arrival_at\": \"2027-01-20T13:30:00+01:00\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/trips",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": ""
 		}
 	]
 }

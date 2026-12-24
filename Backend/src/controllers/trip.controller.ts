@@ -6,20 +6,12 @@ import { HttpError } from "../utils/HttpError.ts";
 
 
 
-// Tipo provisional hasta integrar los tipos de autenticación - HACK
-type AuthenticatedRequest = Request & {
-    user?: {
-        userId?: unknown;
-    };
-};
-
-
 
 // ---------------------- PUBLICAR VIAJE -------------------- //
 
 const publishTripController: RequestHandler = async (req, res) => {
 
-    const userId = (req as AuthenticatedRequest).user?.userId; // Obtener el identificador del usuario autenticado
+    const userId = req.user?.id; // Obtener el identificador del usuario autenticado
 
     // Comprobar que existe un identificador de usuario válido
     if ( typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0 ) {
