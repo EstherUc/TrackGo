@@ -188,6 +188,268 @@
 			]
 		},
 		{
+			"name": "Bookings",
+			"item": [
+				{
+					"name": "Listar reservas",
+					"protocolProfileBehavior": {
+						"disableBodyPruning": true
+					},
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "5",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "client",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/bookings",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Listar una reserva",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "5",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "client",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:3000/bookings/1",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings",
+								"1"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Crear una reserva cliente",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "5",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "client",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"trip_id\": 1,\n    \"cargo_description\": \"Transporte de material informático 1\",\n    \"volume_l\": 500,\n    \"weight_g\": 25000\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/bookings",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Modificar una reserva cliente",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "5",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "client",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"cargo_description\": \"Transporte de material informático 2\",\n    \"volume_l\": 750,\n    \"weight_g\": 30000\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/bookings/5",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings",
+								"5"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Confirmar una reserva transportista",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "3",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "carrier",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:3000/bookings/5/confirm",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings",
+								"5",
+								"confirm"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Cancelar una reserva cliente",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "5",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "client",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:3000/bookings/5/cancel",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings",
+								"5",
+								"cancel"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Rechazar una reserva transportista",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "x-user-id",
+								"value": "2",
+								"type": "text"
+							},
+							{
+								"key": "x-user-role",
+								"value": "carrier",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:3000/bookings/6/reject",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"bookings",
+								"6",
+								"reject"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
 			"name": "Trips",
 			"item": [
 				{
@@ -323,6 +585,374 @@
 									],
 									"path": [
 										"trips"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Consulta de mis viajes",
+					"item": [
+						{
+							"name": "Pruebas de error",
+							"item": [
+								{
+									"name": "Consultar sin autenticación (401)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/my-trips",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"my-trips"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Consultar mis viajes como cliente (403)",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/my-trips",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"my-trips"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Consultar viajes con filtros inválidos (400)",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/my-trips?limit=101",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"my-trips"
+											],
+											"query": [
+												{
+													"key": "limit",
+													"value": "101"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Consultar viajes con intervalo de fechas inválido (400)",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/my-trips?departure_from=2027-01-20T00:00:00Z&departure_to=2027-01-15T23:59:59Z",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"my-trips"
+											],
+											"query": [
+												{
+													"key": "departure_from",
+													"value": "2027-01-20T00:00:00Z"
+												},
+												{
+													"key": "departure_to",
+													"value": "2027-01-15T23:59:59Z"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Consultar viajes con filtros incompatibles (400)",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/my-trips?upcoming=true&status=completed",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"my-trips"
+											],
+											"query": [
+												{
+													"key": "upcoming",
+													"value": "true"
+												},
+												{
+													"key": "status",
+													"value": "completed"
+												}
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Consultar todos mis viajes",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/my-trips",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"my-trips"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Consultar como transportista no verificado",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/my-trips",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"my-trips"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Consultar viajes por estado",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/my-trips?status=published",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"my-trips"
+									],
+									"query": [
+										{
+											"key": "status",
+											"value": "published"
+										},
+										{
+											"key": "status",
+											"value": "in_transit",
+											"disabled": true
+										},
+										{
+											"key": "status",
+											"value": "completed",
+											"disabled": true
+										},
+										{
+											"key": "status",
+											"value": "cancelled",
+											"disabled": true
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Consultar viajes por origen y destino",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/my-trips?origin_id=1057&destination_id=4455",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"my-trips"
+									],
+									"query": [
+										{
+											"key": "origin_id",
+											"value": "1057"
+										},
+										{
+											"key": "destination_id",
+											"value": "4455"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Consultar viajes por intervalo de fechas",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/my-trips?departure_from=2027-01-15T00:00:00Z&departure_to=2027-01-18T23:59:59Z",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"my-trips"
+									],
+									"query": [
+										{
+											"key": "departure_from",
+											"value": "2027-01-15T00:00:00Z"
+										},
+										{
+											"key": "departure_to",
+											"value": "2027-01-18T23:59:59Z"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Consultar próximos viajes",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/my-trips?upcoming=true",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"my-trips"
+									],
+									"query": [
+										{
+											"key": "upcoming",
+											"value": "true"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Consultar viajes con ordenación",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/my-trips?sort_by=departure_at&sort_order=asc",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"my-trips"
+									],
+									"query": [
+										{
+											"key": "sort_by",
+											"value": "departure_at"
+										},
+										{
+											"key": "sort_order",
+											"value": "asc"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Consultar viajes con paginación",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/my-trips?page=1&limit=2",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"my-trips"
+									],
+									"query": [
+										{
+											"key": "page",
+											"value": "1"
+										},
+										{
+											"key": "limit",
+											"value": "2"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Intentar consultar viajes de otro transportista",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/my-trips?carrier_id=2&userId=2",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"my-trips"
+									],
+									"query": [
+										{
+											"key": "carrier_id",
+											"value": "2"
+										},
+										{
+											"key": "userId",
+											"value": "2"
+										}
 									]
 								}
 							},

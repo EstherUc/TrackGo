@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { publishTripController } from "../controllers/trip.controller.ts";
-import { publishTripValidator } from "../validators/trip.validator.ts";
+import { publishTripController, getMyTripsController } from "../controllers/trip.controller.ts";
+import { publishTripValidator, myTripsValidator } from "../validators/trip.validator.ts";
 import { validateRequest } from "../middlewares/validation.middleware.ts";
 import isAuthenticated from "../middlewares/isAuthenticated.middleware.ts";
 
@@ -10,9 +10,9 @@ import isAuthenticated from "../middlewares/isAuthenticated.middleware.ts";
 
 const tripRouter = Router();
 
-// Publicar un viaje
-// TODO: incorporar los middlewares de autenticación y permisos
-tripRouter.post( "/", isAuthenticated, publishTripValidator, validateRequest, publishTripController);
+tripRouter.post( "/", isAuthenticated, publishTripValidator, validateRequest, publishTripController); // Publicar un viaje
+tripRouter.get("/my-trips",isAuthenticated, myTripsValidator, validateRequest, getMyTripsController); // Consultar los viajes propios del transportista autenticado
+
 
 
 
