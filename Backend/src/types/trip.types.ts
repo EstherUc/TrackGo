@@ -70,3 +70,12 @@ export type MyTripsQuery = {
     sort_by?: MyTripsSortBy;            // Campo por el que ordenar los viajes
     sort_order?: MyTripsSortOrder;      // Dirección de la ordenación
 };
+
+
+// ---------------------- EDICIÓN DE VIAJES -------------------- //
+
+//Datos recibidos en el body para modificar un viaje. Todos los campos son opcionales porque la edición es parcial
+export type UpdateTripBody = Partial<CreateTripBody>; 
+
+//Datos preparados por el backend para actualizar el viaje en la bd (excluyendo el id del transportista)
+export type UpdateTripData = Partial<Omit<CreateTripData, "carrier_id">>;
