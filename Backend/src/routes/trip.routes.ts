@@ -11,7 +11,7 @@ import isAuthenticated from "../middlewares/isAuthenticated.middleware.ts";
 const tripRouter = Router();
 
 tripRouter.post( "/", isAuthenticated, publishTripValidator, validateRequest, publishTripController); // Publicar un viaje
-tripRouter.post("/",isAuthenticated, myTripsValidator, validateRequest, getMyTripsController); // Consultar los viajes propios del transportista autenticado
+tripRouter.get("/my-trips",isAuthenticated, myTripsValidator, validateRequest, getMyTripsController); // Consultar los viajes propios del transportista autenticado
 
 
 
