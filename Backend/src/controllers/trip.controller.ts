@@ -1,8 +1,9 @@
 import type { Request, RequestHandler } from "express";
 
-import type { CreateTripBody } from "../types/trip.types.ts";
-import { publishTrip } from "../services/trip.service.ts";
+import type { CreateTripBody, MyTripsFilters, MyTripsQuery } from "../types/trip.types.ts";
+import { publishTrip, getMyTrips } from "../services/trip.service.ts";
 import { HttpError } from "../utils/HttpError.ts";
+import { matchedData } from "express-validator";
 
 
 
@@ -26,8 +27,70 @@ const publishTripController: RequestHandler = async (req, res) => {
 };
 
 
+// ---------------------- CONSULTAR MIS VIAJES -------------------- //
+
+//Consultar los viajes propios del transportista autenticado
+const getMyTripsController: RequestHandler = async (req, res) => {
+
+    const userId = req.user?.id; // Obtener el identificador del usuario autenticado
+
+    // Comprobar que existe un identificador de usuario válido
+    if ( typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0 ) {
+        throw new HttpError(401, "No autorizado");
+    }
+
+    const query = matchedData<MyTripsQuery>(req, { locations: ["query"]}); // Recuperar únicamente los parámetros de consulta validados
+    const filters: Partial<MyTripsFilters> = {}; // Preparar los filtros que necesita el servicio
+
+    // Incorporar los filtros recibidos y convertir sus tipos
+    if(query.status !== undefined){
+        filters.status = query.status;
+    }
+
+    if (query.origin_id !== undefined) {
+        filters.origin_id = Number(query.origin_id);
+    }
+
+    if (query.destination_id !== undefined) {
+        filters.destination_id = Number(query.destination_id);
+    }
+
+    if (query.departure_from !== undefined) {
+        filters.departure_from = new Date(query.departure_from);
+    }
+
+    if (query.departure_to !== undefined) {
+        filters.departure_to = new Date(query.departure_to);
+    }
+
+    if (query.upcoming !== undefined) {
+        filters.upcoming = query.upcoming === "true";
+    }
+
+    if (query.page !== undefined) {
+        filters.page = Number(query.page);
+    }
+
+    if (query.limit !== undefined) {
+        filters.limit = Number(query.limit);
+    }
+
+    if (query.sort_by !== undefined) {
+        filters.sort_by = query.sort_by;
+    }
+
+    if (query.sort_order !== undefined) {
+        filters.sort_order = query.sort_order;
+    }
+
+    const result = await getMyTrips(userId, filters);
+    res.status(200).json(result);
+
+}
+
 
 
 export {
-    publishTripController
+    publishTripController,
+    getMyTripsController
 };

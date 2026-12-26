@@ -55,3 +55,18 @@ export type MyTripsFilters = {
     sort_by: MyTripsSortBy;             //Campo por el que ordenar
     sort_order: MyTripsSortOrder;       //Dirección de ordenación
 };
+
+
+// Parámetros validados recibidos en la query de la petición
+export type MyTripsQuery = {
+    status?: TripStatus;                // Estado del viaje
+    origin_id?: string;                 // ID del municipio de origen
+    destination_id?: string;            // ID del municipio de destino
+    departure_from?: string;            // Fecha y hora mínima de salida en formato ISO: AAAA-MM-DDThh:mm:ss
+    departure_to?: string;              // Fecha y hora máxima de salida en formato ISO: AAAA-MM-DDThh:mm:ss
+    upcoming?: string;                  // Filtrar viajes futuros ("true" o "false")
+    page?: string;                      // Número de página solicitada
+    limit?: string;                     // Número de resultados por página
+    sort_by?: MyTripsSortBy;            // Campo por el que ordenar los viajes
+    sort_order?: MyTripsSortOrder;      // Dirección de la ordenación
+};
