@@ -1,16 +1,19 @@
-import { createTrip, findTripPublisherById, findMyTrips } from "../repositories/trip.repository.ts";
-import type { CreateTripBody, CreateTripData, MyTripsFilters } from "../types/trip.types.ts";
+import { createTrip, findTripPublisherById, findMyTrips, findTripByIdForUpdate } from "../repositories/trip.repository.ts";
+import type { CreateTripBody, CreateTripData, MyTripsFilters, UpdateTripBody, UpdateTripData } from "../types/trip.types.ts";
 import type { Transaction } from "sequelize";
 import { HttpError } from "../utils/HttpError.ts";
+import type { Trip } from "../models/models.ts";
 
 
 // ---------------------- PERMISOS DE PUBLICACIÓN -------------------- //
 
 
-// Comprobar que el usuario puede publicar viajes
-async function checkTripPublisher(userId: number, transaction?: Transaction) {
-    
-    const user = await findTripPublisherById(userId,transaction); // consultar los datos del usuario
+// ---------------------- PERMISOS DEL TRANSPORTISTA -------------------- //
+
+// Comprobar que el usuario es un transportista verificado
+async function checkVerifiedCarrier( userId: number, action: "publicar" | "editar", transaction?: Transaction) {
+
+    const user = await findTripPublisherById(userId, transaction); // Recuperar los datos del usuario
 
     // Comprobar que el usuario existe
     if (!user) {
@@ -19,32 +22,25 @@ async function checkTripPublisher(userId: number, transaction?: Transaction) {
 
     // Comprobar que el usuario es transportista
     if (user.role !== "carrier") {
-        throw new HttpError( 403, "Solo los transportistas pueden publicar viajes");
+        throw new HttpError( 403, `Solo los transportistas pueden ${action} viajes`);
     }
 
     // Comprobar que el transportista está verificado
     if (user.verification_status !== "verified") {
-        throw new HttpError( 403, "El transportista debe estar verificado para publicar viajes" );
+        throw new HttpError( 403, `El transportista debe estar verificado para ${action} viajes`);
     }
 
-    return user.id; // retornamos el id del transportista autorizado
-
+    
+    return user.id; // Devolver el id del transportista autorizado
 }
 
 
-// ---------------------- PUBLICAR VIAJE -------------------- //
+// ---------------------- VALIDACIÓN DE FECHAS -------------------- //
 
-// Publicar un viaje aplicando las reglas de negocio
-async function publishTrip(body: CreateTripBody, userId: number, transaction?: Transaction) {
-    
-    const carrierId = await checkTripPublisher(userId, transaction); // comprobar permisos y obtener id transportista autorizado
+// Comprobar que las fechas del viaje son válidas
+function checkTripDates(departureAt: Date, arrivalAt: Date) {
 
-    //convertir las fechas recibidas del body en obj Date
-    const departureAt = new Date(body.departure_at);
-    const arrivalAt = new Date(body.arrival_at);
-
-
-    //Comprobar que las fechas convertidas son válidas
+    //Comprobar que las fechas son válidas
     if(Number.isNaN(departureAt.getTime()) || Number.isNaN(arrivalAt.getTime()) ){  //Si la fecha es inválida devuelve un NaN
         throw new HttpError(400, "Las fechas del viaje no son válidas");
     }
@@ -58,6 +54,22 @@ async function publishTrip(body: CreateTripBody, userId: number, transaction?: T
     if(arrivalAt.getTime() <= departureAt.getTime()){
         throw new HttpError(400, "La fecha de llegada debe ser posterior a la de salida");
     }
+}
+
+
+
+// ---------------------- PUBLICAR VIAJE -------------------- //
+
+// Publicar un viaje aplicando las reglas de negocio
+async function publishTrip(body: CreateTripBody, userId: number, transaction?: Transaction) {
+    
+    const carrierId = await checkVerifiedCarrier(userId, "publicar", transaction); // comprobar permisos y obtener id transportista autorizado
+
+    //convertir las fechas recibidas del body en obj Date
+    const departureAt = new Date(body.departure_at);
+    const arrivalAt = new Date(body.arrival_at);
+    
+    checkTripDates(departureAt, arrivalAt); // Comprobar las fechas convertidas del viaje
 
     //Preparar los datos permitidos para crear el viaje
     const tripData: CreateTripData = {
@@ -146,9 +158,153 @@ async function getMyTrips(userId: number, filters: Partial<MyTripsFilters> = {})
     };
 
 
-
 }
 
+
+
+// ---------------------- EDICIÓN DE VIAJES -------------------- //
+
+// Recuperar y bloquear un viaje comprobando que puede editarse
+async function getEditableTrip(tripId: number, userId: number, transaction: Transaction) {
+
+    
+    const carrierId = await checkVerifiedCarrier(userId, "editar", transaction); // Comprobar los permisos del transportista   
+    const trip = await findTripByIdForUpdate(tripId, transaction ); // Recuperar el viaje y bloquear su fila
+
+    // Comprobar que el viaje existe
+    if (!trip) {
+        throw new HttpError(404, "El viaje no existe");
+    }
+
+    // Comprobar que pertenece al transportista autenticado
+    if (trip.carrier_id !== carrierId) {
+        throw new HttpError( 403, "Solo puedes editar tus propios viajes");
+    }
+
+    // Comprobar que el viaje está publicado
+    if (trip.status !== "published") {
+        throw new HttpError( 409, "Solo se pueden editar viajes publicados");
+    }
+
+    // Comprobar que todavía no ha llegado la fecha de salida
+    if (trip.departure_at.getTime() <= Date.now()) {
+        throw new HttpError( 409, "No se puede editar un viaje cuya fecha de salida ya ha llegado");
+    }
+
+    return trip;
+}
+
+
+// Preparar únicamente los campos que realmente se han modificado
+function prepareTripUpdate(trip: Trip, body: UpdateTripBody): UpdateTripData {
+
+    const data: UpdateTripData = {};
+
+
+    // ---------------------- MUNICIPIOS -------------------- //
+
+    if ( body.origin_id !== undefined && body.origin_id !== trip.origin_id ) {
+        data.origin_id = body.origin_id;
+    }
+
+    if ( body.destination_id !== undefined && body.destination_id !== trip.destination_id) {
+        data.destination_id = body.destination_id;
+    }
+
+    // Comprobar los municipios resultantes de la edición
+    const originId = data.origin_id ?? trip.origin_id;
+    const destinationId = data.destination_id ?? trip.destination_id;
+
+    if (originId === destinationId) {
+        throw new HttpError( 400, "El origen y el destino deben ser diferentes");
+    }
+
+
+    // ---------------------- PUNTOS DE RECOGIDA Y ENTREGA -------------------- //
+
+    if ( body.pickup_point !== undefined && body.pickup_point.trim() !== trip.pickup_point) {
+        data.pickup_point = body.pickup_point.trim();
+    }
+
+    if ( body.delivery_point !== undefined && body.delivery_point.trim() !== trip.delivery_point) {
+        data.delivery_point = body.delivery_point.trim();
+    }
+
+
+    // ---------------------- FECHAS -------------------- //
+
+    // Utilizar las nuevas fechas o conservar las existentes
+    const departureAt = body.departure_at !== undefined
+        ? new Date(body.departure_at)
+        : trip.departure_at;
+
+    const arrivalAt = body.arrival_at !== undefined
+        ? new Date(body.arrival_at)
+        : trip.arrival_at;
+
+    checkTripDates(departureAt, arrivalAt); // Comprobar las fechas resultantes de la edición
+
+    // Comprobar si realmente ha cambiado la fecha de salida
+    if (departureAt.getTime() !== trip.departure_at.getTime()) {
+        data.departure_at = departureAt;
+    }
+
+    // Comprobar si realmente ha cambiado la fecha de llegada
+    if (arrivalAt.getTime() !== trip.arrival_at.getTime()) {
+        data.arrival_at = arrivalAt;
+    }
+
+
+    // ---------------------- CAPACIDAD -------------------- //
+
+    if ( body.capacity_l !== undefined && body.capacity_l !== trip.capacity_l) {
+        data.capacity_l = body.capacity_l;
+    }
+
+    if ( body.capacity_g !== undefined && body.capacity_g !== trip.capacity_g) {
+        data.capacity_g = body.capacity_g;
+    }
+
+
+    // ---------------------- PRECIOS -------------------- //
+
+    if ( body.price_per_m3_cents !== undefined &&  body.price_per_m3_cents !== trip.price_per_m3_cents) {
+        data.price_per_m3_cents = body.price_per_m3_cents;
+    }
+
+    if ( body.min_price_cents !== undefined && body.min_price_cents !== trip.min_price_cents) {
+        data.min_price_cents = body.min_price_cents;
+    }
+
+
+    return data;
+}
+
+
+// ---------------------- CLASIFICACIÓN DE CAMBIOS -------------------- //
+
+// Comprobar si se modifican condiciones esenciales del viaje
+function hasEssentialChanges(data: UpdateTripData): boolean {
+    return (
+        data.origin_id !== undefined ||
+        data.destination_id !== undefined ||
+        data.pickup_point !== undefined ||
+        data.delivery_point !== undefined ||
+        data.departure_at !== undefined ||
+        data.arrival_at !== undefined
+    );
+}
+
+// Comprobar si se modifican las tarifas del viaje
+function hasPriceChanges(data: UpdateTripData): boolean {
+    return ( data.price_per_m3_cents !== undefined ||  data.min_price_cents !== undefined );
+}
+
+// Comprobar si se reduce alguna de las capacidades del viaje
+function hasCapacityReduction( trip: Trip, data: UpdateTripData): boolean {
+    return ( ( data.capacity_l !== undefined && data.capacity_l < trip.capacity_l ) ||
+            ( data.capacity_g !== undefined && data.capacity_g < trip.capacity_g ) );
+}
 
 
 
