@@ -1,8 +1,24 @@
-import { createTrip, findTripPublisherById, findMyTrips, findTripByIdForUpdate } from "../repositories/trip.repository.ts";
-import type { CreateTripBody, CreateTripData, MyTripsFilters, UpdateTripBody, UpdateTripData } from "../types/trip.types.ts";
+import {
+    createTrip,
+    findTripPublisherById,
+    findMyTrips,
+    findTripByIdForUpdate,
+    updateTrip as updateTripInRepository
+} from "../repositories/trip.repository.ts";
+
+import type {
+    CreateTripBody,
+    CreateTripData,
+    MyTripsFilters,
+    UpdateTripBody,
+    UpdateTripData,
+    UpdateTripWarning
+} from "../types/trip.types.ts";
+
 import type { Transaction } from "sequelize";
-import { HttpError } from "../utils/HttpError.ts";
 import type { Trip } from "../models/models.ts";
+import { HttpError } from "../utils/HttpError.ts";
+import connection from "../config/db.ts";
 
 
 // ---------------------- PERMISOS DE PUBLICACIÓN -------------------- //
@@ -307,9 +323,58 @@ function hasCapacityReduction( trip: Trip, data: UpdateTripData): boolean {
 }
 
 
+// ---------------------- ACTUALIZAR VIAJE -------------------- //
+
+// Editar/actualizar un viaje 
+async function updateTrip(tripId: number, body: UpdateTripBody, userId: number): Promise< {data: Trip; warnings: UpdateTripWarning[]} > {
+
+    //Iniciamos transacción
+    const result = await connection.transaction(async (transaction) => {
+
+        const trip = await getEditableTrip(tripId, userId, transaction); //Recuperar y bloquear el viaje (comprobando los permisos)
+        const data = prepareTripUpdate(trip, body); //Preparar solo los campos que realmente han cambiado
+        const warnings: UpdateTripWarning[] = []; //Array para guardar los posibles avisos generados durante la edición
+
+        // ---------------------- SIN CAMBIOS -------------------- //
+
+        // Si no se ha modificado nada, devolver el viaje sin realizar ninguna actualización en bd
+        if(Object.keys(data).length === 0){
+            return {data: trip, warnings};
+        }
+
+        // ---------------------- CLASIFICACIÓN DE CAMBIOS -------------------- //
+
+        const essentialChanges = hasEssentialChanges(data); // Comprobar si se modifican las condiciones esenciales del viaje
+        const priceChanges = hasPriceChanges(data); // Comprobar si se modifican las tarifas
+        const capacityReduction = hasCapacityReduction(trip, data); // Comprobar si se reduce la capacidad de peso o volumen
+
+        // ---------------------- REGLAS DE LAS RESERVAS -------------------- //
+
+        // TODO: Integrar las reglas de negocio del servicio de Bookings.
+        // Bloquear temporalmente las ediciones que requieren
+        // consultar o modificar reservas asociadas al viaje.
+        if (essentialChanges || priceChanges || capacityReduction) {
+
+            throw new HttpError( 501, "Esta edición está pendiente de integración con reservas");
+        }
+
+        // ---------------------- ACTUALIZAR VIAJE -------------------- //
+
+        const updateTrip = await updateTripInRepository(trip, data, transaction); //Guardar los cambios utilizando la misma transacción
+
+        // ---------------------- RESULTADO DE LA TRANSACCIÓN -------------------- //
+
+        return {data: updateTrip, warnings}; //devolver el viaje actualizado y los posibles avisos
+
+    });
+
+    return result; //Devolver resultado una vez finalizada correctamente la transacción
+}
+
 
 
 export{
     publishTrip,
-    getMyTrips
+    getMyTrips,
+    updateTrip
 }

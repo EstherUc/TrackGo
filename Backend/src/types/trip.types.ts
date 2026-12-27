@@ -79,3 +79,10 @@ export type UpdateTripBody = Partial<CreateTripBody>;
 
 //Datos preparados por el backend para actualizar el viaje en la bd (excluyendo el id del transportista)
 export type UpdateTripData = Partial<Omit<CreateTripData, "carrier_id">>;
+
+// Aviso generado durante la edición de un viaje
+export type UpdateTripWarning = {
+    code: "PENDING_BOOKINGS_WITH_INSUFFICIENT_CAPACITY"; // Código del aviso
+    message: string;        // Mensaje informativo para el transportista
+    booking_ids: number[];  // Identificadores de las solicitudes afectadas
+};
