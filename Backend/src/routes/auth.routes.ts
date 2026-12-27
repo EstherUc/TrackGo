@@ -4,9 +4,11 @@ import authApiController from "../controllers/auth.controller.ts";
 import { registerValidator, loginValidator } from "../validators/auth.validators.ts";
 import { validateRequest } from "../middlewares/validation.middleware.ts";
 import isAuthenticated from "../middlewares/isAuthenticated.middleware.ts";
+import authorizeRole from "../middlewares/authorizeRole.middleware.ts";
+import requireVerification from "../middlewares/requireVerification.middleware.ts";
 const AuthRouter = Router();
 
-AuthRouter.get("/test-auth", isAuthenticated, (req, res) => {
+AuthRouter.get("/test-auth", isAuthenticated,authorizeRole("carrier"),requireVerification, (req, res) => {
     res.json({
         ok: true,
         user: req.user
