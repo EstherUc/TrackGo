@@ -3,6 +3,7 @@ import locationRouter from "./location.routes.ts";
 import bookingRouter from "./booking.routes.ts";
 import AuthRouter from "./auth.routes.ts"; 
 import tripRouter from "./trip.routes.ts";
+import adminRouter from "./admin.routes.ts";
 
 
 //Enrutador principal
@@ -25,6 +26,10 @@ router.use("/auth", AuthRouter);
 
 // Publicación y gestión de viajes
 router.use("/trips", tripRouter);
+
+
+// Administración de transportistas
+router.use("/admin", adminRouter);
 
 
 export default router;
