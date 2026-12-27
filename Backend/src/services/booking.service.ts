@@ -1,7 +1,4 @@
-//CAS PENDIENTE. Cuando integremos la autenticación el controlador los recibirá del usuario autenticado, 
-// por ahora recibimos el usuario y el rol como parámetros
-
-import {Op} from "sequelize";
+import {Op, Transaction} from "sequelize";
 import connection from  "../config/db.ts";
 
 import Booking from "../models/booking.model.ts";
@@ -10,6 +7,7 @@ import Trip from "../models/trip.model.ts";
 import bookingRepository from "../repositories/booking.repository.ts";
 import type { BookingStatus } from "../models/booking.model.ts";
 import { HttpError } from "../utils/HttpError.ts";
+import type { UserRole, CreateBookingData, UpdateBookingData, BookingCapacity, PendingBooking } from "../types/booking.types.ts";
 
 //Estados de las reservas que consumen capacidad
 const CAPACITY_STATUSES: BookingStatus[] = [
@@ -18,31 +16,13 @@ const CAPACITY_STATUSES: BookingStatus[] = [
     "delivered"
 ];
 
-//Roles de usuarios
-type UserRole = "client" | "carrier" | "admin"
-
-//Datos necesarios para crear una reserva
-interface CreateBookingData{
-    trip_id: number;
-    cargo_description: string;
-    volume_l:number;
-    weight_g: number;
-}
-
-//Datos modificables de una reserva
-interface UpdateBookingData{
-    cargo_description:string;
-    volume_l:number;
-    weight_g:number;
-}
-
 //--------------------------------------
 //Obtiene todas las reservas
 //cliente: sus reservas
 //transportista: reservas de sus viajes
 //admin: todas
 //--------------------------------------
-export const getAll = async(userId: number, role: UserRole) => {
+const getAll = async(userId: number, role: UserRole) => {
     if (role === "admin"){
         return bookingRepository.findAll();
     }
@@ -64,7 +44,7 @@ export const getAll = async(userId: number, role: UserRole) => {
 //transportista: reservas de sus viajes
 //administrador: cualquiera
 //-----------------------------------------
-export const getById = async(bookingId:number, userId:number, role: UserRole) =>{
+const getById = async(bookingId:number, userId:number, role: UserRole) =>{
     const booking = await bookingRepository.findById(bookingId);
 
     if (!booking) {
@@ -89,7 +69,7 @@ export const getById = async(bookingId:number, userId:number, role: UserRole) =>
 
     throw new HttpError(403, "No tiene permiso para consultar esta reserva");
 }
-
+//--------------------FUNCIONES AUXILIARES----------
 // Validar los datos de una reserva
 function validateBookingData(data: CreateBookingData | UpdateBookingData) {
     if (typeof data.cargo_description !== "string" || !data.cargo_description.trim()) {
@@ -125,11 +105,11 @@ function calculateBookingPrice(volume_l: number, trip: Trip): number {
 }
 
 //-------------------------------------------------------------------------------------
-//Crea una reserva
+//CREA UNA RESERVA
 //Comprueba que el viaje existe, está publicado y todavía no ha llegado su fecha de salida
 //Calcula el precio en el servidor y crea la reserva como "pending"
 //-------------------------------------------------------------------------------------
-export const create = async(userId:number, data:CreateBookingData)=>{
+const create = async(userId:number, data:CreateBookingData)=>{
     return connection.transaction(async (transaction) =>{
         if (!Number.isInteger(data.trip_id) || data.trip_id <= 0) {
             throw new HttpError(400, "Identificador de viaje no válido");
@@ -160,11 +140,11 @@ export const create = async(userId:number, data:CreateBookingData)=>{
 };
 
 //--------------------------------------------------
-//Modifica una reserva pendiente
+//MODIFICA UNA RESERVA PENDIENTE
 //cliente: puede modificar la descripción, el volumen y el peso
 //El precio se vuelve a calcular en el servidor
 //---------------------------------------------------
-export const update = async(bookingId:number, userId:number, data:UpdateBookingData) => {
+const update = async(bookingId:number, userId:number, data:UpdateBookingData) => {
     return connection.transaction(async (transaction) =>{
 
         // Consultar la reserva para obtener el viaje
@@ -218,11 +198,11 @@ export const update = async(bookingId:number, userId:number, data:UpdateBookingD
 };
 
 //----------------------------------------
-//Confirmar reserva pendiente
+//CONFIRMA UNA RESERVA PENDIENTE
 //Comprueba volumen y peso disponible
 //Guarda el viaje en una transacción para evitar reservas simultáneas
 //-------------------------------------------------
-export const confirm = async(bookingId:number, userId: number) =>{
+const confirm = async(bookingId:number, userId: number) =>{
     return connection.transaction(async (transaction) =>{
         const booking = await Booking.findByPk(bookingId, {transaction});
 
@@ -279,11 +259,11 @@ export const confirm = async(bookingId:number, userId: number) =>{
 };
 
 //-----------------------------------------------
-//Cancelar reserva el cliente
+//CANCELA UNA RESERVA EL CLIENTE
 //cliente: puede cancelar sus reservas pendientes o confirmadas mientras el viaje siga publicado
 //Al pasar la reserva al estado cancelado deja de consumir capacidad
 //-------------------------------------------------
-export const cancel = async (bookingId:number, userId:number) =>{
+const cancel = async (bookingId:number, userId:number) =>{
     return connection.transaction(async (transaction) =>{
         const booking = await Booking.findByPk(bookingId, {transaction});
 
@@ -324,11 +304,11 @@ export const cancel = async (bookingId:number, userId:number) =>{
 };
 
 //--------------------------------------------
-//Rechazar reserva el transportista
+//RECHAZA UNA RESERVA EL CLIENTE
 //transportista: puede rechazar una reserva pendiente.
 //No puede rechazar una reserva confirmada, para eso tendrá que cancelar el viaje completo
 //--------------------------------------------
-export const reject = async(bookingId:number, userId: number) =>{
+const reject = async(bookingId:number, userId: number) =>{
     return connection.transaction(async (transaction) =>{
         const booking = await Booking.findByPk(bookingId, {transaction});
 
@@ -360,3 +340,101 @@ export const reject = async(bookingId:number, userId: number) =>{
         return currentBooking.update({status:"rejected"}, {transaction});
     });
 };
+
+// ---------------------- FUNCIONES INTERNAS PARA TRIPS ---------------------- //
+// Comprobar si un viaje tiene alguna reserva, independientemente de su estado
+const hasBookingsByTripId = async (
+    tripId: number,
+    transaction: Transaction
+): Promise<boolean> => {
+    return await bookingRepository.existsByTripId(tripId, transaction);
+};
+
+
+// Obtener volumen y peso comprometidos de un viaje
+const getCommittedCapacityByTripId = async (
+    tripId: number,
+    transaction: Transaction
+): Promise<BookingCapacity> => {
+    return await bookingRepository.getCommittedCapacityByTripId(
+        tripId,
+        transaction
+    );getAll
+};
+
+// Obtener las reservas pendientes de un viaje
+const getPendingBookingsByTripId = async (
+    tripId: number,
+    transaction: Transaction
+): Promise<PendingBooking[]> => {
+    return await bookingRepository.getPendingBookingsByTripId(
+        tripId,
+        transaction
+    );
+};
+
+// Comprobar si un viaje tiene reservas confirmadas
+const hasConfirmedBookingsByTripId = async (
+    tripId: number,
+    transaction: Transaction
+): Promise<boolean> => {
+    return await bookingRepository.hasConfirmedBookingsByTripId(
+        tripId,
+        transaction
+    );
+};
+
+// Rechazar reservas de un viaje según sus estados actuales
+const rejectBookingsByTripId = async (
+    tripId: number,
+    statuses: BookingStatus[],
+    transaction: Transaction
+): Promise<number> => {
+
+    return await bookingRepository.rejectBookingsByTripId(
+        tripId,
+        statuses,
+        transaction
+    );
+};
+
+// Actualizar las reservas al iniciar un viaje
+const startTripBookings = async (
+    tripId: number,
+    transaction: Transaction
+): Promise<number> => {
+
+    return await bookingRepository.startTripBookings(
+        tripId,
+        transaction
+    );
+};
+
+// Actualizar las reservas al finalizar un viaje
+const completeTripBookings = async (
+    tripId: number,
+    transaction: Transaction
+): Promise<number> => {
+
+    return await bookingRepository.startTripBookings(
+        tripId,
+        transaction
+    );
+};
+
+export{
+    getAll,
+    getById,
+    create,
+    update,
+    confirm,
+    cancel,
+    reject,
+    hasBookingsByTripId,
+    getCommittedCapacityByTripId,
+    getPendingBookingsByTripId,
+    hasConfirmedBookingsByTripId,
+    rejectBookingsByTripId,
+    startTripBookings,
+    completeTripBookings    
+} 
