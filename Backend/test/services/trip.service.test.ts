@@ -1,14 +1,25 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { publishTrip, getMyTrips } from "../../src/services/trip.service.ts";
+import {
+    publishTrip,
+    getMyTrips,
+    updateTrip
+} from "../../src/services/trip.service.ts";
 
 import {
     createTrip,
     findTripPublisherById,
-    findMyTrips
+    findMyTrips,
+    findTripByIdForUpdate,
+    updateTrip as updateTripInRepository
 } from "../../src/repositories/trip.repository.ts";
 
-import type { CreateTripBody, CreateTripData, MyTripsFilters } from "../../src/types/trip.types.ts";
+import type {
+    CreateTripBody,
+    CreateTripData,
+    MyTripsFilters,
+    UpdateTripBody
+} from "../../src/types/trip.types.ts";
 
 import { User, Trip } from "../../src/models/models.ts";
 
@@ -18,6 +29,7 @@ import type {
 } from "../../src/models/user.model.ts";
 
 import type { Transaction } from "sequelize";
+import connection from "../../src/config/db.ts";
 
 
 
@@ -28,8 +40,12 @@ import type { Transaction } from "sequelize";
 vi.mock("../../src/repositories/trip.repository.ts", () => ({
     createTrip: vi.fn(),
     findTripPublisherById: vi.fn(),
-    findMyTrips: vi.fn()
+    findMyTrips: vi.fn(),
+    findTripByIdForUpdate: vi.fn(),
+    updateTrip: vi.fn()
 }));
+
+
 
 
 
@@ -707,6 +723,478 @@ describe("Servicio de consulta de mis viajes", () => {
         await expect(
             getMyTrips(carrierId)
         ).rejects.toThrow("Error de conexión");
+    });
+
+});
+
+
+
+// ---------------------- EDICIÓN DE VIAJES -------------------- //
+
+describe("Servicio de edición de viajes", () => {
+
+    const tripId = 100;
+
+    // Simular una transacción de Sequelize
+    const transaction = {} as Transaction;
+
+    let trip: Trip;
+
+    // Simular la ejecución de una transacción gestionada
+    async function executeTransaction<T>(
+        callback: (transaction: Transaction) => PromiseLike<T>
+    ): Promise<T> {
+
+        return await callback(transaction);
+    }
+
+
+    beforeEach(() => {
+
+        vi.resetAllMocks();
+
+        // Simular la transacción sin realizar una conexión a la BD
+        vi.spyOn(connection, "transaction")
+            .mockImplementation(
+                executeTransaction as typeof connection.transaction
+            );
+
+        // Crear una instancia independiente del viaje para cada test
+        trip = Trip.build({
+            ...expectedTripData,
+            id: tripId,
+            status: "published",
+            created_at: new Date(),
+            updated_at: new Date()
+        });
+
+        // Simular un transportista verificado
+        vi.mocked(findTripPublisherById)
+            .mockResolvedValue(
+                createTestUser("carrier", "verified")
+            );
+
+        // Simular la recuperación del viaje
+        vi.mocked(findTripByIdForUpdate)
+            .mockResolvedValue(trip);
+    });
+
+
+    afterEach(() => {
+
+        // Restaurar el método original de Sequelize
+        vi.restoreAllMocks();
+    });
+
+
+
+    // ---------------------- PERMISOS -------------------- //
+
+    it("debe devolver 401 si el usuario no existe", async () => {
+
+        vi.mocked(findTripPublisherById)
+            .mockResolvedValue(null);
+
+        await expect(
+            updateTrip(tripId, { capacity_l: 3000 }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 401
+        });
+
+        expect(findTripByIdForUpdate).not.toHaveBeenCalled();
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it.each(["client", "admin"] as const)(
+        "debe devolver 403 si el usuario tiene el rol %s",
+        async (role) => {
+
+            vi.mocked(findTripPublisherById)
+                .mockResolvedValue(createTestUser(role, null));
+
+            await expect(
+                updateTrip(tripId, { capacity_l: 3000 }, carrierId)
+            ).rejects.toMatchObject({
+                name: "HttpError",
+                status: 403
+            });
+
+            expect(findTripByIdForUpdate).not.toHaveBeenCalled();
+            expect(updateTripInRepository).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it.each(["pending", "rejected"] as const)(
+        "debe devolver 403 si la verificación está en estado %s",
+        async (verificationStatus) => {
+
+            vi.mocked(findTripPublisherById)
+                .mockResolvedValue(
+                    createTestUser("carrier", verificationStatus)
+                );
+
+            await expect(
+                updateTrip(tripId, { capacity_l: 3000 }, carrierId)
+            ).rejects.toMatchObject({
+                name: "HttpError",
+                status: 403
+            });
+
+            expect(updateTripInRepository).not.toHaveBeenCalled();
+        }
+    );
+
+
+
+    // ---------------------- ESTADO DEL VIAJE -------------------- //
+
+    it("debe devolver 404 si el viaje no existe", async () => {
+
+        vi.mocked(findTripByIdForUpdate)
+            .mockResolvedValue(null);
+
+        await expect(
+            updateTrip(tripId, { capacity_l: 3000 }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 404
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it("debe impedir editar un viaje de otro transportista", async () => {
+
+        trip.carrier_id = 99;
+
+        await expect(
+            updateTrip(tripId, { capacity_l: 3000 }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 403
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it.each(["in_transit", "completed", "cancelled"] as const)(
+        "debe impedir editar un viaje en estado %s",
+        async (status) => {
+
+            trip.status = status;
+
+            await expect(
+                updateTrip(tripId, { capacity_l: 3000 }, carrierId)
+            ).rejects.toMatchObject({
+                name: "HttpError",
+                status: 409
+            });
+
+            expect(updateTripInRepository).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it("debe impedir editar un viaje cuya salida ya ha pasado", async () => {
+
+        trip.departure_at = new Date(Date.now() - 60000);
+
+        await expect(
+            updateTrip(tripId, { capacity_l: 3000 }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 409
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+
+    // ---------------------- VALIDACIÓN DE LOS CAMBIOS -------------------- //
+
+    it("debe impedir que el origen coincida con el destino actual", async () => {
+
+        await expect(
+            updateTrip(tripId, {
+                origin_id: trip.destination_id
+            }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 400
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it("debe impedir que el destino coincida con el origen actual", async () => {
+
+        await expect(
+            updateTrip(tripId, {
+                destination_id: trip.origin_id
+            }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 400
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it.each([
+        { departure_at: "fecha-invalida" },
+        { arrival_at: "fecha-invalida" }
+    ])("debe impedir introducir una fecha inválida: %j", async (body) => {
+
+        await expect(
+            updateTrip(tripId, body, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 400
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it("debe impedir modificar la salida a una fecha pasada", async () => {
+
+        await expect(
+            updateTrip(tripId, {
+                departure_at: new Date(Date.now() - 60000).toISOString()
+            }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 400
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it("debe impedir que la salida sea igual a la llegada actual", async () => {
+
+        await expect(
+            updateTrip(tripId, {
+                departure_at: trip.arrival_at.toISOString()
+            }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 400
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it("debe impedir que la llegada sea anterior a la salida actual", async () => {
+
+        await expect(
+            updateTrip(tripId, {
+                arrival_at: new Date(
+                    trip.departure_at.getTime() - 60000
+                ).toISOString()
+            }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 400
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+
+    // ---------------------- EDICIÓN SIN CAMBIOS -------------------- //
+
+    it("debe devolver el viaje sin actualizarlo si los datos son iguales", async () => {
+
+        const result = await updateTrip(
+            tripId,
+            validTripBody,
+            carrierId
+        );
+
+        expect(result).toEqual({
+            data: trip,
+            warnings: []
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it("debe ignorar los espacios adicionales en los puntos de recogida y entrega", async () => {
+
+        const result = await updateTrip(tripId, {
+            pickup_point: `  ${trip.pickup_point}  `,
+            delivery_point: `  ${trip.delivery_point}  `
+        }, carrierId);
+
+        expect(result).toEqual({
+            data: trip,
+            warnings: []
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it("debe reconocer fechas equivalentes con formatos diferentes", async () => {
+
+        const result = await updateTrip(tripId, {
+            departure_at: trip.departure_at.toISOString()
+                .replace("Z", "+00:00")
+        }, carrierId);
+
+        expect(result).toEqual({
+            data: trip,
+            warnings: []
+        });
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+
+    // ---------------------- AUMENTO DE CAPACIDAD -------------------- //
+
+    it.each([
+        { capacity_l: 3000 },
+        { capacity_g: 1500000 },
+        { capacity_l: 3000, capacity_g: 1500000 }
+    ])("debe permitir aumentar la capacidad: %j", async (body) => {
+
+        // Simular el viaje actualizado por el repositorio
+        const updatedTrip = Trip.build({
+            ...expectedTripData,
+            ...body,
+            id: tripId,
+            status: "published",
+            created_at: new Date(),
+            updated_at: new Date()
+        });
+
+        vi.mocked(updateTripInRepository)
+            .mockResolvedValue(updatedTrip);
+
+        const result = await updateTrip(tripId, body, carrierId);
+
+        expect(result).toEqual({
+            data: updatedTrip,
+            warnings: []
+        });
+
+        // Comprobar que todas las operaciones utilizan la misma transacción
+        expect(connection.transaction).toHaveBeenCalledTimes(1);
+
+        expect(findTripPublisherById).toHaveBeenCalledWith(
+            carrierId,
+            transaction
+        );
+
+        expect(findTripByIdForUpdate).toHaveBeenCalledWith(
+            tripId,
+            transaction
+        );
+
+        expect(updateTripInRepository).toHaveBeenCalledWith(
+            trip,
+            body,
+            transaction
+        );
+    });
+
+
+    it("debe enviar al repositorio únicamente los campos modificados", async () => {
+
+        vi.mocked(updateTripInRepository)
+            .mockResolvedValue(trip);
+
+        await updateTrip(tripId, {
+            ...validTripBody,
+            capacity_l: 3000
+        }, carrierId);
+
+        expect(updateTripInRepository).toHaveBeenCalledWith(
+            trip,
+            { capacity_l: 3000 },
+            transaction
+        );
+    });
+
+
+
+    // ---------------------- INTEGRACIÓN PENDIENTE CON RESERVAS -------------------- //
+
+    // Tests provisionales hasta integrar los métodos de Bookings
+
+    const pendingChanges: UpdateTripBody[] = [
+        { origin_id: 1111 },
+        { destination_id: 2222 },
+        { pickup_point: "Nuevo punto de recogida" },
+        { delivery_point: "Nuevo punto de entrega" },
+        { departure_at: new Date(now + 25 * 60 * 60 * 1000).toISOString() },
+        { arrival_at: new Date(now + 49 * 60 * 60 * 1000).toISOString() },
+        { price_per_m3_cents: 4000 },
+        { min_price_cents: 0 },
+        { capacity_l: 2000 },
+        { capacity_g: 1000000 },
+        { capacity_l: 3000, capacity_g: 1000000 }
+    ];
+
+
+    it.each(pendingChanges)(
+        "debe impedir provisionalmente cambios pendientes de integrar con reservas: %j",
+        async (body) => {
+
+            await expect(
+                updateTrip(tripId, body, carrierId)
+            ).rejects.toMatchObject({
+                name: "HttpError",
+                status: 501
+            });
+
+            expect(updateTripInRepository).not.toHaveBeenCalled();
+        }
+    );
+
+
+
+    // ---------------------- ERRORES DEL REPOSITORIO -------------------- //
+
+    it("debe propagar un error al consultar el viaje", async () => {
+
+        const error = new Error("Error al consultar el viaje");
+
+        vi.mocked(findTripByIdForUpdate)
+            .mockRejectedValue(error);
+
+        await expect(
+            updateTrip(tripId, { capacity_l: 3000 }, carrierId)
+        ).rejects.toBe(error);
+
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it("debe propagar un error al actualizar el viaje", async () => {
+
+        const error = new Error("Error al actualizar el viaje");
+
+        vi.mocked(updateTripInRepository)
+            .mockRejectedValue(error);
+
+        await expect(
+            updateTrip(tripId, { capacity_l: 3000 }, carrierId)
+        ).rejects.toBe(error);
     });
 
 });
