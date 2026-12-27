@@ -32,7 +32,7 @@ export async function findUserByEmailWithPassword(
 }
 
 // BUSCAR USUARIO POR ID
-export async function findUserById(id: string): Promise<User | null> {
+export async function findUserById(id: number): Promise<User | null> {
     return await User.findByPk(id);
 }
 
