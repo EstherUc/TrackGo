@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import locationRouter from "./location.routes.ts";
-import bookingsRouter from "./bookings.routes.ts";
+import bookingRouter from "./booking.routes.ts";
 import AuthRouter from "./auth.routes.ts"; 
 import tripRouter from "./trip.routes.ts";
 
@@ -17,7 +17,7 @@ router.get("/health", (req: Request, res: Response) => {
 
 // Catálogo y búsqueda de municipios
 router.use("/locations", locationRouter);
-router.use("/bookings", bookingsRouter);
+router.use("/bookings", bookingRouter);
 
 // La parte de Auth
 router.use("/auth", AuthRouter);

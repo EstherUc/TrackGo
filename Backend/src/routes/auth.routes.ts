@@ -97,4 +97,41 @@ AuthRouter.post("/register", registerValidator, validateRequest, authApiControll
  *         description: Error interno del servidor
  */
 AuthRouter.post("/login", loginValidator, validateRequest, authApiController.loginUser);
+
+/**
+ * @openapi
+ * /auth/logout:
+ *   post:
+ *     summary: Cerrar sesión
+ *     tags:
+ *       - Auth
+ *     responses:
+ *       200:
+ *         description: Sesión cerrada correctamente. Se elimina la cookie de autenticación.
+ *       500:
+ *         description: Error interno del servidor
+ */
+AuthRouter.post("/logout", authApiController.logout);
+
+/**
+ * @openapi
+ * /auth/me:
+ *   get:
+ *     summary: Obtener los datos del usuario autenticado
+ *     tags:
+ *       - Auth
+ *     security:
+ *       - cookieAuth: []
+ *     responses:
+ *       200:
+ *         description: Datos del usuario obtenidos correctamente
+ *       401:
+ *         description: No autenticado o token inválido
+ *       404:
+ *         description: El usuario ya no existe
+ *       500:
+ *         description: Error interno del servidor
+ */
+AuthRouter.get("/me", isAuthenticated, authApiController.me);
+
 export default AuthRouter;

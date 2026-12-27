@@ -1,9 +1,9 @@
 {
 	"info": {
-		"_postman_id": "1cc9ee27-d6f4-4529-9391-7f297c6f1792",
+		"_postman_id": "d3ad6cd1-3754-4785-9d21-15a6bb57f779",
 		"name": "TrackGo",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-		"_exporter_id": "34826687"
+		"_exporter_id": "60372912"
 	},
 	"item": [
 		{
@@ -191,73 +191,18 @@
 			"name": "Bookings",
 			"item": [
 				{
-					"name": "Listar reservas",
-					"protocolProfileBehavior": {
-						"disableBodyPruning": true
-					},
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "http://localhost:3000/bookings",
-							"protocol": "http",
-							"host": [
-								"localhost"
-							],
-							"port": "3000",
-							"path": [
-								"bookings"
-							]
-						}
-					},
-					"response": []
-				},
-				{
 					"name": "Listar una reserva",
 					"request": {
 						"method": "GET",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"url": {
-							"raw": "http://localhost:3000/bookings/1",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/8",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
-								"1"
+								"8"
 							]
 						}
 					},
@@ -267,21 +212,10 @@
 					"name": "Crear una reserva cliente",
 					"request": {
 						"method": "POST",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"trip_id\": 1,\n    \"cargo_description\": \"Transporte de material informático 1\",\n    \"volume_l\": 500,\n    \"weight_g\": 25000\n}",
+							"raw": "{\n    \"trip_id\": 1,\n    \"cargo_description\": \"Transporte de material informático 9\",\n    \"volume_l\": 500,\n    \"weight_g\": 25000\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -289,12 +223,10 @@
 							}
 						},
 						"url": {
-							"raw": "http://localhost:3000/bookings",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings"
 							]
@@ -306,21 +238,10 @@
 					"name": "Modificar una reserva cliente",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"cargo_description\": \"Transporte de material informático 2\",\n    \"volume_l\": 750,\n    \"weight_g\": 30000\n}",
+							"raw": "{\n    \"cargo_description\": \"Transporte de material informático 8\",\n    \"volume_l\": 750,\n    \"weight_g\": 30000\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -328,15 +249,13 @@
 							}
 						},
 						"url": {
-							"raw": "http://localhost:3000/bookings/5",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/8",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
-								"5"
+								"8"
 							]
 						}
 					},
@@ -346,28 +265,15 @@
 					"name": "Confirmar una reserva transportista",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "3",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "carrier",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"url": {
-							"raw": "http://localhost:3000/bookings/5/confirm",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/8/confirm",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
-								"5",
+								"8",
 								"confirm"
 							]
 						}
@@ -378,28 +284,15 @@
 					"name": "Cancelar una reserva cliente",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"url": {
-							"raw": "http://localhost:3000/bookings/5/cancel",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/8/cancel",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
-								"5",
+								"8",
 								"cancel"
 							]
 						}
@@ -410,18 +303,7 @@
 					"name": "Rechazar una reserva transportista",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "2",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "carrier",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"body": {
 							"mode": "raw",
 							"raw": "",
@@ -432,15 +314,13 @@
 							}
 						},
 						"url": {
-							"raw": "http://localhost:3000/bookings/6/reject",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/9/reject",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
-								"6",
+								"9",
 								"reject"
 							]
 						}

@@ -1,22 +1,18 @@
 import type { RequestHandler } from "express";
-import * as bookingService from "../services/bookings.service.ts";
+import * as bookingService from "../services/booking.service.ts";
+import { HttpError } from "../utils/HttpError.ts";
 
-//CAS PENDIENTE pendiente integrar autenticación obteniendo usuario y rol de la petición
-//utilizamos temporalmente x-user-id y x-user-role
-type UserRole = "client" | "carrier" | "admin";
-
+//Obtener los datos del usuario autenticado
 const getUserData = (req: Parameters<RequestHandler>[0]) => {
-    const userId = Number(req.headers["x-user-id"]);
-    const role = req.headers["x-user-role"] as UserRole;
 
-    if (!Number.isInteger(userId) || userId <= 0){
-        throw new Error("Usuario no válido");
-    }
-    if (!["client", "carrier", "admin"].includes(role)){
-        throw new Error("Rol de usuario no válido");
+    if (!req.user) {
+        throw new HttpError(401, "No estás autenticado");
     }
 
-    return {userId, role};
+    return {
+        userId: req.user.id,
+        role: req.user.role
+    };
 };
 
 
@@ -24,8 +20,7 @@ const getUserData = (req: Parameters<RequestHandler>[0]) => {
 const getAll: RequestHandler = async (req, res, next) => {
     try{
         const {userId, role} = getUserData(req);
-        // const {id: userId, role} = req.user;
-
+       
         const bookings = await bookingService.getAll(userId, role);
 
         res.status(200).json(bookings);
@@ -38,12 +33,8 @@ const getAll: RequestHandler = async (req, res, next) => {
 const getById: RequestHandler = async (req, res, next) => {
     try{
         const {userId, role} = getUserData(req);
-        // const {id: userId, role} = req.user;
-
+        
         const bookingId = Number(req.params.id);
-        if (!Number.isInteger(bookingId) || bookingId <= 0){
-            throw new Error("Identificador de reserva no válido");
-        }
 
         const booking = await bookingService.getById(bookingId,userId,role);
         
@@ -70,11 +61,7 @@ const create: RequestHandler = async (req, res, next) => {
 const update: RequestHandler = async (req, res, next) => {
     try{
         const {userId} = getUserData(req);
-
         const bookingId = Number(req.params.id);
-        if (!Number.isInteger(bookingId) || bookingId <= 0){
-            throw new Error("Identificador de reserva no válido");
-        }
 
         const booking = await bookingService.update(bookingId, userId, req.body);
       
@@ -88,11 +75,7 @@ const update: RequestHandler = async (req, res, next) => {
 const confirm: RequestHandler = async (req, res, next) => {
     try{
         const {userId} = getUserData(req);
-
         const bookingId = Number(req.params.id);
-        if (!Number.isInteger(bookingId) || bookingId <= 0){
-            throw new Error("Identificador de reserva no válido");
-        }
 
         const booking = await bookingService.confirm(bookingId, userId);
         res.status(200).json(booking);
@@ -105,11 +88,7 @@ const confirm: RequestHandler = async (req, res, next) => {
 const cancel: RequestHandler = async (req, res, next) => {
     try{
         const {userId} = getUserData(req);
-
         const bookingId = Number(req.params.id);
-        if (!Number.isInteger(bookingId) || bookingId <= 0){
-            throw new Error("Identificador de reserva no válido");
-        }
 
         const booking = await bookingService.cancel(bookingId, userId);
         res.status(200).json(booking);
@@ -122,11 +101,7 @@ const cancel: RequestHandler = async (req, res, next) => {
 const reject: RequestHandler = async (req, res, next) => {
     try{
         const {userId} = getUserData(req);
-
         const bookingId = Number(req.params.id);
-        if (!Number.isInteger(bookingId) || bookingId <= 0){
-            throw new Error("Identificador de reserva no válido");
-        }
 
         const booking = await bookingService.reject(bookingId, userId);
         res.status(200).json(booking);
