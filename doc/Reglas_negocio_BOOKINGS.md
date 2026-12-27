@@ -1,9 +1,7 @@
-# TrackGo – Reglas de negocio
-## Persona 3: Reservas y capacidad
+# TrackGo – Reglas de negocio bookings: Reservas y capacidad
 
 **Versión:** 1.0  
 **Alcance:** MVP  
-**Responsable:** Persona 3 – Reservas y capacidad
 
 Este documento recoge las reglas de negocio acordadas para el módulo de reservas y capacidad de TrackGo. Las reglas relacionadas con el ciclo de vida de los viajes se incluyen como dependencias compartidas con la Persona 2.
 
