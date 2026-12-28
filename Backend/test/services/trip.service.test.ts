@@ -7,6 +7,14 @@ import {
 } from "../../src/services/trip.service.ts";
 
 import {
+    hasBookingsByTripId,
+    getCommittedCapacityByTripId,
+    getPendingBookingsByTripId,
+    hasConfirmedBookingsByTripId,
+    rejectBookingsByTripId
+} from "../../src/services/booking.service.ts";
+
+import {
     createTrip,
     findTripPublisherById,
     findMyTrips,
@@ -18,7 +26,8 @@ import type {
     CreateTripBody,
     CreateTripData,
     MyTripsFilters,
-    UpdateTripBody
+    UpdateTripBody,
+    UpdateTripData
 } from "../../src/types/trip.types.ts";
 
 import { User, Trip } from "../../src/models/models.ts";
@@ -43,6 +52,15 @@ vi.mock("../../src/repositories/trip.repository.ts", () => ({
     findMyTrips: vi.fn(),
     findTripByIdForUpdate: vi.fn(),
     updateTrip: vi.fn()
+}));
+
+// Simular las funciones internas del servicio de reservas
+vi.mock("../../src/services/booking.service.ts", () => ({
+    hasBookingsByTripId: vi.fn(),
+    getCommittedCapacityByTripId: vi.fn(),
+    getPendingBookingsByTripId: vi.fn(),
+    hasConfirmedBookingsByTripId: vi.fn(),
+    rejectBookingsByTripId: vi.fn()
 }));
 
 
@@ -777,6 +795,39 @@ describe("Servicio de edición de viajes", () => {
         // Simular la recuperación del viaje
         vi.mocked(findTripByIdForUpdate)
             .mockResolvedValue(trip);
+
+        // Simular un viaje sin solicitudes de reserva
+        vi.mocked(hasBookingsByTripId)
+            .mockResolvedValue(false);
+
+        // Simular que no existen reservas confirmadas
+        vi.mocked(hasConfirmedBookingsByTripId)
+            .mockResolvedValue(false);
+
+        // Simular que no existe capacidad comprometida
+        vi.mocked(getCommittedCapacityByTripId)
+            .mockResolvedValue({
+                volume_l: 0,
+                weight_g: 0
+            });
+        
+        // Simular que no existen solicitudes pendientes
+        vi.mocked(getPendingBookingsByTripId)
+            .mockResolvedValue([]);
+        
+        // Simular que no se ha rechazado ninguna reserva
+        vi.mocked(rejectBookingsByTripId)
+            .mockResolvedValue(0);
+        
+        // Simular la devolución del viaje actualizado sin acceder a la BD
+        vi.mocked(updateTripInRepository)
+            .mockImplementation(async (currentTrip, data) => {
+            
+                return Trip.build({
+                    ...currentTrip.get({ plain: true }),
+                    ...data
+                });
+            });
     });
 
 
@@ -1131,41 +1182,697 @@ describe("Servicio de edición de viajes", () => {
     });
 
 
+    // ---------------------- MODIFICACIÓN DE MUNICIPIOS Y TARIFAS -------------------- //
 
-    // ---------------------- INTEGRACIÓN PENDIENTE CON RESERVAS -------------------- //
-
-    // Tests provisionales hasta integrar los métodos de Bookings
-
-    const pendingChanges: UpdateTripBody[] = [
+    // Cambios permitidos únicamente antes de recibir solicitudes
+    const protectedChanges: UpdateTripBody[] = [
         { origin_id: 1111 },
         { destination_id: 2222 },
-        { pickup_point: "Nuevo punto de recogida" },
-        { delivery_point: "Nuevo punto de entrega" },
-        { departure_at: new Date(now + 25 * 60 * 60 * 1000).toISOString() },
-        { arrival_at: new Date(now + 49 * 60 * 60 * 1000).toISOString() },
         { price_per_m3_cents: 4000 },
-        { min_price_cents: 0 },
-        { capacity_l: 2000 },
-        { capacity_g: 1000000 },
-        { capacity_l: 3000, capacity_g: 1000000 }
+        { min_price_cents: 0 }
     ];
 
 
-    it.each(pendingChanges)(
-        "debe impedir provisionalmente cambios pendientes de integrar con reservas: %j",
+    it.each(protectedChanges)(
+        "debe permitir el cambio si no existen solicitudes: %j",
         async (body) => {
+
+            const result = await updateTrip(tripId, body, carrierId);
+
+            expect(result).toMatchObject({
+                data: body,
+                warnings: []
+            });
+
+            // Comprobar que se han consultado las reservas
+            expect(hasBookingsByTripId).toHaveBeenCalledWith(
+                tripId,
+                transaction
+            );
+
+            // Comprobar que se ha actualizado el viaje
+            expect(updateTripInRepository).toHaveBeenCalledWith(
+                trip,
+                body,
+                transaction
+            );
+
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it.each(protectedChanges)(
+        "debe impedir el cambio si existe alguna solicitud: %j",
+        async (body) => {
+
+            // Simular que el viaje ha recibido alguna solicitud
+            vi.mocked(hasBookingsByTripId)
+                .mockResolvedValue(true);
 
             await expect(
                 updateTrip(tripId, body, carrierId)
             ).rejects.toMatchObject({
                 name: "HttpError",
-                status: 501
+                status: 409
             });
 
+            expect(hasBookingsByTripId).toHaveBeenCalledWith(
+                tripId,
+                transaction
+            );
+
+            // Comprobar que no se modifica el viaje ni sus reservas
+            expect(updateTripInRepository).not.toHaveBeenCalled();
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it("debe consultar una sola vez si existen reservas al modificar municipios y tarifas", async () => {
+
+        const body = {
+            destination_id: 2222,
+            price_per_m3_cents: 4000
+        };
+
+        await updateTrip(tripId, body, carrierId);
+
+        expect(hasBookingsByTripId).toHaveBeenCalledTimes(1);
+
+        expect(updateTripInRepository).toHaveBeenCalledWith(
+            trip,
+            body,
+            transaction
+        );
+    });
+
+
+    it("debe permitir enviar los municipios y tarifas actuales aunque existan reservas", async () => {
+
+        vi.mocked(hasBookingsByTripId)
+            .mockResolvedValue(true);
+
+        const result = await updateTrip(tripId, {
+            origin_id: trip.origin_id,
+            destination_id: trip.destination_id,
+            price_per_m3_cents: trip.price_per_m3_cents,
+            min_price_cents: trip.min_price_cents
+        }, carrierId);
+
+        // Los datos enviados no representan cambios reales
+        expect(result).toEqual({
+            data: trip,
+            warnings: []
+        });
+
+        expect(hasBookingsByTripId).not.toHaveBeenCalled();
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    // ---------------------- MODIFICACIÓN DE CONDICIONES ESENCIALES -------------------- //
+
+    // Datos recibidos y datos preparados para actualizar el viaje
+    const essentialUpdates: {
+        body: UpdateTripBody;
+        data: UpdateTripData;
+    }[] = [
+        {
+            body: { pickup_point: "Nuevo punto de recogida" },
+            data: { pickup_point: "Nuevo punto de recogida" }
+        },
+        {
+            body: { delivery_point: "Nuevo punto de entrega" },
+            data: { delivery_point: "Nuevo punto de entrega" }
+        },
+        {
+            body: {
+                departure_at: new Date(
+                    now + 25 * 60 * 60 * 1000
+                ).toISOString()
+            },
+            data: {
+                departure_at: new Date(
+                    now + 25 * 60 * 60 * 1000
+                )
+            }
+        },
+        {
+            body: {
+                arrival_at: new Date(
+                    now + 49 * 60 * 60 * 1000
+                ).toISOString()
+            },
+            data: {
+                arrival_at: new Date(
+                    now + 49 * 60 * 60 * 1000
+                )
+            }
+        }
+    ];
+
+
+    it.each(essentialUpdates)(
+        "debe permitir el cambio si no hay confirmadas ni pendientes: %j",
+        async ({ body, data }) => {
+
+            const result = await updateTrip(tripId, body, carrierId);
+
+            expect(result).toMatchObject({
+                data,
+                warnings: []
+            });
+
+            expect(hasConfirmedBookingsByTripId).toHaveBeenCalledWith(
+                tripId,
+                transaction
+            );
+
+            expect(getPendingBookingsByTripId).toHaveBeenCalledWith(
+                tripId,
+                transaction
+            );
+
+            expect(updateTripInRepository).toHaveBeenCalledWith(
+                trip,
+                data,
+                transaction
+            );
+
+            // No hay solicitudes que rechazar
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it.each(essentialUpdates)(
+        "debe impedir el cambio si existen reservas confirmadas: %j",
+        async ({ body }) => {
+
+            vi.mocked(hasConfirmedBookingsByTripId)
+                .mockResolvedValue(true);
+
+            await expect(
+                updateTrip(tripId, body, carrierId)
+            ).rejects.toMatchObject({
+                name: "HttpError",
+                status: 409
+            });
+
+            expect(getPendingBookingsByTripId).not.toHaveBeenCalled();
+
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
             expect(updateTripInRepository).not.toHaveBeenCalled();
         }
     );
 
+    // ---------------------- CONFIRMACIÓN DEL RECHAZO DE SOLICITUDES -------------------- //
+
+    // Solicitudes pendientes utilizadas en las pruebas
+    const pendingBookings = [
+        {
+            id: 5,
+            volume_l: 500,
+            weight_g: 200000
+        },
+        {
+            id: 6,
+            volume_l: 750,
+            weight_g: 300000
+        }
+    ];
+
+
+    it.each(essentialUpdates)(
+        "debe solicitar confirmación si existen reservas pendientes: %j",
+        async ({ body }) => {
+
+            vi.mocked(getPendingBookingsByTripId)
+                .mockResolvedValue(pendingBookings);
+
+            const result = await updateTrip(tripId, body, carrierId);
+
+            // Comprobar que se solicita la confirmación del transportista
+            expect(result).toEqual({
+                requires_confirmation: true,
+                code: "PENDING_BOOKINGS_WILL_BE_REJECTED",
+                error: "Si modificas las condiciones del viaje, se rechazarán sus solicitudes pendientes. Debes confirmar la operación",
+                booking_ids: [5, 6]
+            });
+
+            // No se debe modificar nada hasta recibir la confirmación
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+            expect(updateTripInRepository).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it("debe rechazar las pendientes y actualizar el viaje cuando se confirma la operación", async () => {
+
+        vi.mocked(getPendingBookingsByTripId)
+            .mockResolvedValue(pendingBookings);
+
+        vi.mocked(rejectBookingsByTripId)
+            .mockResolvedValue(2);
+
+        const result = await updateTrip(tripId, {
+            pickup_point: "Nuevo almacén",
+            confirm_pending_rejection_ids: [5, 6]
+        }, carrierId);
+
+        expect(result).toMatchObject({
+            data: {
+                pickup_point: "Nuevo almacén"
+            },
+            warnings: []
+        });
+
+        // Comprobar que solo se rechazan las solicitudes pendientes
+        expect(rejectBookingsByTripId).toHaveBeenCalledWith(
+            tripId,
+            ["pending"],
+            transaction
+        );
+
+        // Comprobar que los identificadores de confirmación no se guardan en el viaje
+        expect(updateTripInRepository).toHaveBeenCalledWith(
+            trip,
+            { pickup_point: "Nuevo almacén" },
+            transaction
+        );
+
+        // Ambas operaciones utilizan una única transacción
+        expect(connection.transaction).toHaveBeenCalledTimes(1);
+    });
+
+
+    it.each([
+        { ids: [5] },
+        { ids: [999] }
+    ])(
+        "debe volver a solicitar confirmación si no se han aceptado todos los rechazos: $ids",
+        async ({ ids }) => {
+
+            vi.mocked(getPendingBookingsByTripId)
+                .mockResolvedValue(pendingBookings);
+
+            const result = await updateTrip(tripId, {
+                pickup_point: "Nuevo almacén",
+                confirm_pending_rejection_ids: ids
+            }, carrierId);
+
+            expect(result).toMatchObject({
+                requires_confirmation: true,
+                booking_ids: [5, 6]
+            });
+
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+            expect(updateTripInRepository).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it("debe volver a solicitar confirmación si aparece una nueva solicitud pendiente", async () => {
+
+        // Simular las solicitudes existentes en la primera petición
+        vi.mocked(getPendingBookingsByTripId)
+            .mockResolvedValueOnce([
+                {
+                    id: 5,
+                    volume_l: 500,
+                    weight_g: 200000
+                }
+            ])
+            // Simular que aparece una segunda solicitud antes de confirmar
+            .mockResolvedValueOnce(pendingBookings);
+
+        const firstResult = await updateTrip(tripId, {
+            pickup_point: "Nuevo almacén"
+        }, carrierId);
+
+        expect(firstResult).toMatchObject({
+            requires_confirmation: true,
+            booking_ids: [5]
+        });
+
+        // Confirmar el rechazo únicamente de la solicitud inicial
+        const secondResult = await updateTrip(tripId, {
+            pickup_point: "Nuevo almacén",
+            confirm_pending_rejection_ids: [5]
+        }, carrierId);
+
+        // El transportista debe aceptar también el rechazo de la nueva solicitud
+        expect(secondResult).toMatchObject({
+            requires_confirmation: true,
+            booking_ids: [5, 6]
+        });
+
+        expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+
+    it("debe permitir confirmar si alguna de las solicitudes ha dejado de estar pendiente", async () => {
+
+        // Simular que una de las solicitudes ya no está pendiente
+        vi.mocked(getPendingBookingsByTripId)
+            .mockResolvedValue([
+                {
+                    id: 5,
+                    volume_l: 500,
+                    weight_g: 200000
+                }
+            ]);
+
+        const result = await updateTrip(tripId, {
+            pickup_point: "Nuevo almacén",
+            confirm_pending_rejection_ids: [5, 6]
+        }, carrierId);
+
+        expect(result).toMatchObject({
+            warnings: []
+        });
+
+        expect(rejectBookingsByTripId).toHaveBeenCalledWith(
+            tripId,
+            ["pending"],
+            transaction
+        );
+
+        expect(updateTripInRepository).toHaveBeenCalledTimes(1);
+    });
+
+
+    it("debe impedir la edición si una reserva ha sido confirmada antes de aceptar los rechazos", async () => {
+
+        vi.mocked(hasConfirmedBookingsByTripId)
+            .mockResolvedValue(true);
+
+        await expect(
+            updateTrip(tripId, {
+                pickup_point: "Nuevo almacén",
+                confirm_pending_rejection_ids: [5, 6]
+            }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 409
+        });
+
+        expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+
+    // ---------------------- REDUCCIÓN DE CAPACIDAD -------------------- //
+
+    it.each([
+        { capacity_l: 1499 },
+        { capacity_g: 799999 }
+    ])(
+        "debe impedir reducir la capacidad por debajo de lo comprometido: %j",
+        async (body) => {
+
+            vi.mocked(getCommittedCapacityByTripId)
+                .mockResolvedValue({
+                    volume_l: 1500,
+                    weight_g: 800000
+                });
+
+            await expect(
+                updateTrip(tripId, body, carrierId)
+            ).rejects.toMatchObject({
+                name: "HttpError",
+                status: 409
+            });
+
+            expect(getCommittedCapacityByTripId).toHaveBeenCalledWith(
+                tripId,
+                transaction
+            );
+
+            expect(updateTripInRepository).not.toHaveBeenCalled();
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it.each([
+        { capacity_l: 2000 },
+        { capacity_g: 1000000 },
+        { capacity_l: 1500, capacity_g: 800000 },
+        { capacity_l: 3000, capacity_g: 1000000 }
+    ])(
+        "debe permitir reducir la capacidad respetando lo comprometido: %j",
+        async (body) => {
+
+            vi.mocked(getCommittedCapacityByTripId)
+                .mockResolvedValue({
+                    volume_l: 1500,
+                    weight_g: 800000
+                });
+
+            const result = await updateTrip(tripId, body, carrierId);
+
+            expect(result).toMatchObject({
+                data: body,
+                warnings: []
+            });
+
+            expect(updateTripInRepository).toHaveBeenCalledWith(
+                trip,
+                body,
+                transaction
+            );
+
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it("debe avisar de las solicitudes que superan la nueva capacidad disponible", async () => {
+
+        // Capacidad comprometida
+        vi.mocked(getCommittedCapacityByTripId)
+            .mockResolvedValue({
+                volume_l: 1500,
+                weight_g: 800000
+            });
+
+        // Capacidad disponible después de la edición:
+        // 500 litros y 300000 gramos
+        vi.mocked(getPendingBookingsByTripId)
+            .mockResolvedValue([
+                // Cabe en la capacidad disponible
+                { id: 5, volume_l: 500, weight_g: 300000 },
+
+                // Supera el volumen disponible
+                { id: 6, volume_l: 501, weight_g: 100000 },
+
+                // Supera el peso disponible
+                { id: 7, volume_l: 200, weight_g: 300001 },
+
+                // También cabe individualmente
+                { id: 8, volume_l: 500, weight_g: 300000 }
+            ]);
+
+        const body = {
+            capacity_l: 2000,
+            capacity_g: 1100000
+        };
+
+        const result = await updateTrip(tripId, body, carrierId);
+
+        // Solo deben aparecer las solicitudes afectadas
+        expect(result).toMatchObject({
+            data: body,
+            warnings: [
+                {
+                    code: "PENDING_BOOKINGS_WITH_INSUFFICIENT_CAPACITY",
+                    message: "Hay solicitudes pendientes que superan la capacidad disponible",
+                    booking_ids: [6, 7]
+                }
+            ]
+        });
+
+        expect(getPendingBookingsByTripId).toHaveBeenCalledWith(
+            tripId,
+            transaction
+        );
+
+        // La reducción se permite y las solicitudes siguen pendientes
+        expect(updateTripInRepository).toHaveBeenCalledWith(
+            trip,
+            body,
+            transaction
+        );
+
+        expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+    });
+
+
+    // ---------------------- COMBINACIÓN DE CAMBIOS -------------------- //
+
+    it("no debe generar avisos de capacidad si las pendientes van a ser rechazadas por cambios esenciales", async () => {
+    
+        vi.mocked(getCommittedCapacityByTripId)
+            .mockResolvedValue({
+                volume_l: 0,
+                weight_g: 0
+            });
+        
+        vi.mocked(getPendingBookingsByTripId)
+            .mockResolvedValue(pendingBookings);
+        
+        const result = await updateTrip(tripId, {
+            pickup_point: "Nuevo almacén",
+            capacity_l: 100,
+            confirm_pending_rejection_ids: [5, 6]
+        }, carrierId);
+    
+        expect(result).toMatchObject({
+            data: {
+                pickup_point: "Nuevo almacén",
+                capacity_l: 100
+            },
+            warnings: []
+        });
+    
+        // No se consultan dos veces las solicitudes pendientes
+        expect(getPendingBookingsByTripId).toHaveBeenCalledTimes(1);
+    
+        expect(rejectBookingsByTripId).toHaveBeenCalledWith(
+            tripId,
+            ["pending"],
+            transaction
+        );
+    
+        expect(updateTripInRepository).toHaveBeenCalledWith(
+            trip,
+            {
+                pickup_point: "Nuevo almacén",
+                capacity_l: 100
+            },
+            transaction
+        );
+    });
+    
+    
+    it("debe impedir toda la edición si la reducción de capacidad no es válida", async () => {
+    
+        vi.mocked(getCommittedCapacityByTripId)
+            .mockResolvedValue({
+                volume_l: 1500,
+                weight_g: 800000
+            });
+        
+        await expect(
+            updateTrip(tripId, {
+                pickup_point: "Nuevo almacén",
+                capacity_l: 1000,
+                confirm_pending_rejection_ids: [5, 6]
+            }, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 409
+        });
+    
+        expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+    
+    
+    it("no debe rechazar reservas al aumentar la capacidad aunque se envíen identificadores de confirmación", async () => {
+    
+        await updateTrip(tripId, {
+            capacity_l: 3000,
+            confirm_pending_rejection_ids: [5, 6]
+        }, carrierId);
+    
+        expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        expect(getCommittedCapacityByTripId).not.toHaveBeenCalled();
+        expect(getPendingBookingsByTripId).not.toHaveBeenCalled();
+    
+        expect(updateTripInRepository).toHaveBeenCalledWith(
+            trip,
+            { capacity_l: 3000 },
+            transaction
+        );
+    });
+    
+    
+    
+    // ---------------------- ERRORES DE INTEGRACIÓN CON BOOKINGS -------------------- //
+    
+    it("no debe actualizar el viaje si falla la consulta de reservas", async () => {
+    
+        const error = new Error("Error al consultar las reservas");
+    
+        vi.mocked(hasBookingsByTripId)
+            .mockRejectedValue(error);
+    
+        await expect(
+            updateTrip(tripId, { destination_id: 2222 }, carrierId)
+        ).rejects.toBe(error);
+    
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+    
+    
+    it("no debe actualizar el viaje si falla el rechazo de las reservas", async () => {
+    
+        vi.mocked(getPendingBookingsByTripId)
+            .mockResolvedValue(pendingBookings);
+    
+        const error = new Error("Error al rechazar las reservas");
+    
+        vi.mocked(rejectBookingsByTripId)
+            .mockRejectedValue(error);
+    
+        await expect(
+            updateTrip(tripId, {
+                pickup_point: "Nuevo almacén",
+                confirm_pending_rejection_ids: [5, 6]
+            }, carrierId)
+        ).rejects.toBe(error);
+    
+        expect(updateTripInRepository).not.toHaveBeenCalled();
+    });
+    
+    
+    it("debe propagar el error si falla la actualización después de rechazar las reservas", async () => {
+    
+        vi.mocked(getPendingBookingsByTripId)
+            .mockResolvedValue(pendingBookings);
+    
+        vi.mocked(rejectBookingsByTripId)
+            .mockResolvedValue(2);
+    
+        const error = new Error("Error al actualizar el viaje");
+    
+        vi.mocked(updateTripInRepository)
+            .mockRejectedValue(error);
+    
+        await expect(
+            updateTrip(tripId, {
+                pickup_point: "Nuevo almacén",
+                confirm_pending_rejection_ids: [5, 6]
+            }, carrierId)
+        ).rejects.toBe(error);
+    
+        expect(rejectBookingsByTripId).toHaveBeenCalledWith(
+            tripId,
+            ["pending"],
+            transaction
+        );
+    
+        expect(updateTripInRepository).toHaveBeenCalledWith(
+            trip,
+            { pickup_point: "Nuevo almacén" },
+            transaction
+        );
+    
+        expect(connection.transaction).toHaveBeenCalledTimes(1);
+    });
 
 
     // ---------------------- ERRORES DEL REPOSITORIO -------------------- //
