@@ -6,7 +6,7 @@ import { matchedData } from "express-validator";
 import { env } from "../config/env.ts";
 
 import type { RegisterDTO, LoginDTO } from "../types/auth.types.ts";
-import { findUserByEmail, createUser, findUserByEmailWithPassword } from "../repositories/auth.repository.ts";
+import { findUserByEmail, createUser, findUserByEmailWithPassword, findUserById } from "../repositories/auth.repository.ts";
 import { HttpError } from "../utils/HttpError.ts";
 
 // Opciones de la cookie del token (las mismas al crearla y al borrarla)
@@ -134,7 +134,46 @@ async function loginUser(
 
 }
 
+function logout(
+    req: Request,
+    res: Response
+): void {
+
+    res.clearCookie("token", TOKEN_COOKIE_OPTIONS);
+
+    res.status(200).json({
+        ok: true,
+        message: "Sesión cerrada correctamente"
+    });
+
+}
+
+/**
+ * Devuelve los datos del usuario que ha iniciado sesión.
+ *
+ * @param req - req.user contiene los datos de autenticación
+ * @param res - Respuesta con los datos del usuario
+ */
+async function me(
+    req: Request,
+    res: Response
+): Promise<void> {
+
+    const user = await findUserById(req.user!.id);
+
+    if (!user) {
+        throw new HttpError(404, "El usuario ya no existe");
+    }
+
+    res.status(200).json({
+        ok: true,
+        data: user
+    });
+}
+
 export default {
     registerUser,
-    loginUser
+    loginUser,
+    logout,
+    me
 }
