@@ -3,7 +3,10 @@ import { matchedData } from "express-validator";
 
 import * as carrierService from "../services/carrier.service.ts";
 import { HttpError } from "../utils/HttpError.ts";
-import type { ListCarriersFilters } from "../types/carrier.types.ts";
+import type {
+    CarrierVerificationDecision,
+    ListCarriersFilters
+} from "../types/carrier.types.ts";
 
 // ---------------------- PERMISOS DE ADMINISTRACIÓN -------------------- //
 
@@ -18,7 +21,7 @@ export const requireAdmin: RequestHandler = (req, _res, next) => {
 
     // Solo el rol admin puede acceder a la administración de transportistas
     if (req.user.role !== "admin") {
-        throw new HttpError(403, "Solo los administradores pueden consultar el listado de transportistas");
+        throw new HttpError(403, "Solo los administradores pueden acceder a la administración de transportistas");
     }
 
     next();
@@ -40,6 +43,28 @@ export const listCarriersController: RequestHandler = async (req, res) => {
     }
 
     const result = await carrierService.listCarriers(filters);
+
+    res.status(200).json(result);
+};
+
+
+// ---------------------- VERIFICAR O RECHAZAR TRANSPORTISTA -------------------- //
+
+// Aprobar o rechazar la verificación de un transportista y registrar el admin responsable (solo admin)
+export const updateCarrierVerificationController: RequestHandler = async (req, res) => {
+
+    if (!req.user) {
+        throw new HttpError(401, "No estás autenticado");
+    }
+
+    const params = matchedData<{ id: number }>(req, { locations: ["params"] });
+    const body = matchedData<{ verification_status: CarrierVerificationDecision }>(req, { locations: ["body"] });
+
+    const result = await carrierService.updateCarrierVerification({
+        carrierId: params.id,
+        verification_status: body.verification_status,
+        adminId: req.user.id
+    });
 
     res.status(200).json(result);
 };
