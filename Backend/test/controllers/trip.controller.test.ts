@@ -18,7 +18,7 @@ import { myTripsValidator } from "../../src/validators/trip.validator.ts";
 import { validateRequest } from "../../src/middlewares/validation.middleware.ts";
 import { errorHandler } from "../../src/middlewares/error.middleware.ts";
 
-import type { CreateTripBody } from "../../src/types/trip.types.ts";
+import type { CreateTripBody, UpdateTripConfirmation } from "../../src/types/trip.types.ts";
 import { Trip } from "../../src/models/models.ts";
 import { HttpError } from "../../src/utils/HttpError.ts";
 import { body } from "express-validator";
@@ -73,6 +73,8 @@ function createTestApp(user?: { id?: unknown }) {
         "/test/trips/:id",
         body("capacity_l").optional().isInt({ min: 1 }),
         body("capacity_g").optional().isInt({ min: 1 }),
+        body("pickup_point").optional().isString(),
+        body("confirm_pending_rejection_ids").optional().isArray({ min: 1 }),
         updateTripController
     );
 
@@ -995,6 +997,121 @@ describe("Controlador de edición de viajes", () => {
             // Restaurar el comportamiento original de console.error
             consoleSpy.mockRestore();
         }
+    });
+
+
+    // ---------------------- CONFIRMACIÓN DEL RECHAZO DE SOLICITUDES -------------------- //
+    
+    it("debe devolver 409 cuando la edición requiere confirmar el rechazo de solicitudes", async () => {
+    
+        const app = createTestApp({ id: carrierId });
+    
+        const updateBody = {
+            pickup_point: "Nuevo almacén"
+        };
+    
+        // Preparar la respuesta que solicita confirmación
+        const confirmation: UpdateTripConfirmation = {
+            requires_confirmation: true,
+            code: "PENDING_BOOKINGS_WILL_BE_REJECTED",
+            error: "Si modificas las condiciones del viaje, se rechazarán sus solicitudes pendientes. Debes confirmar la operación",
+            booking_ids: [5, 6]
+        };
+    
+        // Simular que el servicio necesita la confirmación del transportista
+        vi.mocked(updateTrip).mockResolvedValue(confirmation);
+    
+        const response = await request(app)
+            .patch(`/test/trips/${tripId}`)
+            .send(updateBody);
+    
+        // Comprobar el código HTTP y la información de confirmación
+        expect(response.status).toBe(409);
+        expect(response.body).toEqual(confirmation);
+    
+        expect(updateTrip).toHaveBeenCalledTimes(1);
+    
+        expect(updateTrip).toHaveBeenCalledWith(
+            tripId,
+            updateBody,
+            carrierId
+        );
+    });
+    
+    
+    it("debe enviar al servicio los identificadores de las solicitudes cuyo rechazo se confirma", async () => {
+    
+        const app = createTestApp({ id: carrierId });
+    
+        const updateBody = {
+            pickup_point: "Nuevo almacén",
+            confirm_pending_rejection_ids: [5, 6]
+        };
+    
+        // Construir el viaje actualizado
+        const modifiedTrip = Trip.build({
+            ...createdTrip.get({ plain: true }),
+            pickup_point: "Nuevo almacén"
+        });
+    
+        // Simular que el servicio completa la edición
+        vi.mocked(updateTrip).mockResolvedValue({
+            data: modifiedTrip,
+            warnings: []
+        });
+    
+        const response = await request(app)
+            .patch(`/test/trips/${tripId}`)
+            .send(updateBody);
+    
+        expect(response.status).toBe(200);
+    
+        expect(response.body).toEqual({
+            data: JSON.parse(JSON.stringify(modifiedTrip)),
+            warnings: []
+        });
+    
+        // Comprobar que matchedData conserva los identificadores de confirmación
+        expect(updateTrip).toHaveBeenCalledWith(
+            tripId,
+            updateBody,
+            carrierId
+        );
+    });
+    
+    
+    it("debe devolver nuevamente 409 si la confirmación resulta insuficiente", async () => {
+    
+        const app = createTestApp({ id: carrierId });
+    
+        const updateBody = {
+            pickup_point: "Nuevo almacén",
+            confirm_pending_rejection_ids: [5, 6]
+        };
+    
+        // Simular que existe una nueva solicitud pendiente
+        const confirmation: UpdateTripConfirmation = {
+            requires_confirmation: true,
+            code: "PENDING_BOOKINGS_WILL_BE_REJECTED",
+            error: "Si modificas las condiciones del viaje, se rechazarán sus solicitudes pendientes. Debes confirmar la operación",
+            booking_ids: [5, 6, 7]
+        };
+    
+        vi.mocked(updateTrip).mockResolvedValue(confirmation);
+    
+        const response = await request(app)
+            .patch(`/test/trips/${tripId}`)
+            .send(updateBody);
+    
+        // Comprobar que se vuelve a solicitar confirmación
+        expect(response.status).toBe(409);
+        expect(response.body).toEqual(confirmation);
+    
+        expect(updateTrip).toHaveBeenCalledWith(
+            tripId,
+            updateBody,
+            carrierId
+        );
     });
 
 });
