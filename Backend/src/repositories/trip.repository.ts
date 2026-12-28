@@ -1,5 +1,5 @@
 import { Trip, User, Location } from "../models/models.ts";
-import type { CreateTripData, MyTripsFilters } from "../types/trip.types.ts"; // para crear el viaje
+import type { CreateTripData, MyTripsFilters, UpdateTripData } from "../types/trip.types.ts"; // para crear el viaje
 import type { InferAttributes, Transaction, WhereOptions, OrderItem } from "sequelize";
 import { Op } from "sequelize";
 
@@ -148,7 +148,24 @@ async function findMyTrips(carrierId: number, filters: MyTripsFilters){
     });
 
 
+}
 
+
+// ---------------------- EDITAR VIAJE -------------------- //
+
+//Buscar un viaje por su ID y bloquear su fila durante la transacción
+async function findTripByIdForUpdate(tripId: number, transaction: Transaction){
+    
+    return await Trip.findByPk(tripId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+    });
+}
+
+//Actualizar los datos del viaje dentro de la misma transacción
+async function updateTrip(trip: Trip, data:UpdateTripData, transaction: Transaction){
+    
+    return await trip.update(data,{transaction});
 }
 
 
@@ -159,5 +176,7 @@ async function findMyTrips(carrierId: number, filters: MyTripsFilters){
 export {
     createTrip,
     findTripPublisherById,
-    findMyTrips
+    findMyTrips,
+    findTripByIdForUpdate,
+    updateTrip
 }

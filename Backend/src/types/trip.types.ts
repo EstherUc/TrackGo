@@ -1,4 +1,5 @@
 import type { TripStatus } from "../models/trip.model.ts";
+import type Trip from "../models/trip.model.ts";
 
 // ---------------------- PUBLICACIÓN DE VIAJES -------------------- //
 
@@ -70,3 +71,31 @@ export type MyTripsQuery = {
     sort_by?: MyTripsSortBy;            // Campo por el que ordenar los viajes
     sort_order?: MyTripsSortOrder;      // Dirección de la ordenación
 };
+
+
+// ---------------------- EDICIÓN DE VIAJES -------------------- //
+
+//Datos recibidos en el body para modificar un viaje. Todos los campos son opcionales porque la edición es parcial
+export type UpdateTripBody = Partial<CreateTripBody> & { confirm_pending_rejection_ids?: number[]; }; // y array de Ids de las solicitudes cuyo rechazo acepta el transportista
+
+//Datos preparados por el backend para actualizar el viaje en la bd (excluyendo el id del transportista)
+export type UpdateTripData = Partial<Omit<CreateTripData, "carrier_id">>;
+
+// Aviso generado durante la edición de un viaje
+export type UpdateTripWarning = {
+    code: "PENDING_BOOKINGS_WITH_INSUFFICIENT_CAPACITY"; // Código del aviso
+    message: string;        // Mensaje informativo para el transportista
+    booking_ids: number[];  // Identificadores de las solicitudes afectadas
+};
+
+// Respuesta cuando una edición requiere confirmar el rechazo de solicitudes
+export type UpdateTripConfirmation = {
+    requires_confirmation: true;
+    code: "PENDING_BOOKINGS_WILL_BE_REJECTED";
+    error: string;
+    booking_ids: number[];
+};
+
+
+// Posibles resultados de la edición de un viaje. (Viaje actualizado y posibles avisos o mensaje, código e identificadores de las solicitudes afectadas)
+export type UpdateTripResult = { data: Trip; warnings: UpdateTripWarning[]; } | UpdateTripConfirmation;

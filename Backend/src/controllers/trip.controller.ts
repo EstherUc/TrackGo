@@ -1,7 +1,7 @@
 import type { Request, RequestHandler } from "express";
 
-import type { CreateTripBody, MyTripsFilters, MyTripsQuery } from "../types/trip.types.ts";
-import { publishTrip, getMyTrips } from "../services/trip.service.ts";
+import type { CreateTripBody, MyTripsFilters, MyTripsQuery, UpdateTripBody } from "../types/trip.types.ts";
+import { publishTrip, getMyTrips, updateTrip } from "../services/trip.service.ts";
 import { HttpError } from "../utils/HttpError.ts";
 import { matchedData } from "express-validator";
 
@@ -89,8 +89,38 @@ const getMyTripsController: RequestHandler = async (req, res) => {
 }
 
 
+// ---------------------- EDITAR VIAJE -------------------- //
+
+//Editar un viaje del transportista autenticado
+const updateTripController: RequestHandler = async (req, res) => {
+
+    const userId = req.user?.id; //Obtener el id del usuario autenticado
+
+    //Comprobar que existe un id de usuario 
+    if(typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0){
+        throw new HttpError(401, "No autorizado");
+    }
+
+    const tripId = Number(req.params.id); // Obtener el id del viaje (previamente validado)
+    const body = matchedData<UpdateTripBody>(req, {locations: ["body"]}); // Recuperar solo los campos del body (previamente validados)
+    const result = await updateTrip(tripId, body, userId); // Actualizar el viaje (mediante el servicio)
+
+    // Comprobar si la edición requiere confirmar el rechazo de solicitudes
+    if ("requires_confirmation" in result) {
+    
+        res.status(409).json(result);
+    
+        return;
+    }
+
+    res.status(200).json(result); //Devolver el viaje actualizado y los posibles avisos
+
+}
+
+
 
 export {
     publishTripController,
-    getMyTripsController
+    getMyTripsController,
+    updateTripController
 };
