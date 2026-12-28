@@ -1,7 +1,7 @@
 import type { VerificationStatus } from "../models/user.model.ts";
 
 /**
- * Representación de un transportista devuelta por el listado de administración.
+ * Representación de un transportista devuelta por los endpoints de administración.
  * No incluye password_hash ni otros datos sensibles.
  */
 export interface CarrierDTO {
@@ -27,4 +27,25 @@ export interface ListCarriersFilters {
 export interface ListCarriersResult {
     data: CarrierDTO[];
     count: number;
+}
+
+/**
+ * Estados finales que un administrador puede asignar al verificar o rechazar un transportista.
+ */
+export type CarrierVerificationDecision = "verified" | "rejected";
+
+/**
+ * Datos de entrada normalizados para actualizar la verificación de un transportista.
+ */
+export interface UpdateCarrierVerificationInput {
+    carrierId: number;
+    verification_status: CarrierVerificationDecision;
+    adminId: number;
+}
+
+/**
+ * Respuesta estándar del endpoint de verificación de transportista.
+ */
+export interface UpdateCarrierVerificationResult {
+    data: CarrierDTO;
 }
