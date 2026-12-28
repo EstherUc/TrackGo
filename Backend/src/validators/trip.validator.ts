@@ -273,25 +273,49 @@ const updateTripValidator: ValidationChain[] = [
         .custom((value: unknown) => {
 
             // Comprobar que el body es un objeto válido
-            if ( value === null || typeof value !== "object" || Array.isArray(value)) {
-                throw new Error("El cuerpo de la petición debe ser un objeto JSON");
+            if ( value === null || typeof value !== "object" || Array.isArray(value) ) {
+                throw new Error( "El cuerpo de la petición debe ser un objeto JSON" );
             }
-
-            // Obtener los nombres de los campos recibidos
-            const fields = Object.keys(value);
+            
+            const fields = Object.keys(value); // Obtener los nombres de los campos recibidos
 
             // Impedir que se realice una petición sin datos
             if (fields.length === 0) {
-                throw new Error("Debes indicar al menos un campo para modificar");
+                throw new Error( "Debes indicar al menos un campo para modificar" );
             }
 
-            // Comprobar que todos los campos recibidos son editables
-            if (fields.some( field => !editableTripFields.includes(field))) {
-                throw new Error("La petición contiene campos que no se pueden modificar");
+            // Comprobar que todos los campos son editables o corresponden a la confirmación del rechazo
+            if ( fields.some(field => !editableTripFields.includes(field) && field !== "confirm_pending_rejection_ids") ) {
+                throw new Error( "La petición contiene campos que no se pueden modificar" );
+            }
+
+            // Comprobar que se ha enviado al menos un campo editable
+            if (!fields.some(field => editableTripFields.includes(field))) {
+                throw new Error( "Debes indicar al menos un campo para modificar" );
             }
 
             return true;
         }),
+
+        // Validar los identificadores de las solicitudes cuyo rechazo acepta el transportista
+        body("confirm_pending_rejection_ids")
+            .optional()
+            .isArray({ min: 1 })
+            .withMessage(
+                "La confirmación debe contener una lista de identificadores de reservas"
+            )
+            .bail()
+            .custom((value: unknown) =>
+                Array.isArray(value) &&
+                value.every(id =>
+                    typeof id === "number" &&
+                    Number.isInteger(id) &&
+                    id > 0 &&
+                    id <= maxPostgresInteger
+                ) &&
+                new Set(value).size === value.length
+            )
+            .withMessage("Los identificadores de las reservas deben ser enteros positivos válidos y no estar repetidos" ),
 
 
     // Reutilizar las validaciones de publicación convirtiendo todos los campos en opcionales
