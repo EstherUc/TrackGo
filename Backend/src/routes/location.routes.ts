@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { getLocationById, searchLocations } from "../controllers/location.controller.ts";
+import { validateRequest } from "../middlewares/validation.middleware.ts";
 import {
-    handleValidationErrors,
     locationIdValidator,
     searchLocationsValidator
 } from "../validators/location.validator.ts";
@@ -78,7 +78,7 @@ const locationRouter = Router();
  *       500:
  *         description: Error interno del servidor.
  */
-locationRouter.get("/", searchLocationsValidator, handleValidationErrors, searchLocations);
+locationRouter.get("/", searchLocationsValidator, validateRequest, searchLocations);
 
 /**
  * @openapi
@@ -105,6 +105,6 @@ locationRouter.get("/", searchLocationsValidator, handleValidationErrors, search
  *       500:
  *         description: Error interno del servidor.
  */
-locationRouter.get("/:id", locationIdValidator, handleValidationErrors, getLocationById);
+locationRouter.get("/:id", locationIdValidator, validateRequest, getLocationById);
 
 export default locationRouter;

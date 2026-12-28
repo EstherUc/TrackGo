@@ -1,7 +1,5 @@
-import type { NextFunction, Request, Response } from "express";
-import { param, query, validationResult } from "express-validator";
+import { param, query } from "express-validator";
 import { MAX_LOCATIONS_LIMIT } from "../types/location.types.ts";
-import { HttpError } from "../utils/HttpError.ts";
 
 export const searchLocationsValidator = [
     query("search")
@@ -46,21 +44,3 @@ export const locationIdValidator = [
         .withMessage("El identificador del municipio debe ser un número entero positivo")
         .toInt()
 ];
-
-/**
- * Middleware que traslada el primer error de validación al errorHandler como 400.
- */
-export function handleValidationErrors(
-    req: Request,
-    _res: Response,
-    next: NextFunction
-): void {
-    const result = validationResult(req);
-    if (!result.isEmpty()) {
-        const [firstError] = result.array();
-        next(new HttpError(400, String(firstError.msg)));
-        return;
-    }
-
-    next();
-}
