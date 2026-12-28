@@ -924,4 +924,148 @@ describe("Validator de edición de viajes", () => {
         expect(testController).not.toHaveBeenCalled();
     });
 
+    // ---------------------- CONFIRMACIÓN DEL RECHAZO DE SOLICITUDES -------------------- //
+    
+    // Comprobar que se aceptan identificadores válidos
+    it.each([
+        { ids: [5] },
+        { ids: [5, 6, 7] },
+        { ids: [1, 2_147_483_647] }
+    ])(
+        "debe aceptar la confirmación con los identificadores $ids",
+        async ({ ids }) => {
+        
+            const tripBody = {
+                departure_at: validTripBody.departure_at,
+                confirm_pending_rejection_ids: ids
+            };
+        
+            // Realizar una petición de edición con confirmación
+            const response = await request(app)
+                .patch(url)
+                .send(tripBody);
+        
+            // Comprobar que se acepta la petición
+            expect(response.status).toBe(200);
+        
+            // Comprobar que se conservan los datos recibidos
+            expect(response.body).toEqual(tripBody);
+        
+            expect(testController).toHaveBeenCalledTimes(1);
+        }
+    );
+    
+    
+    // Comprobar que no es suficiente enviar únicamente la confirmación
+    it("debe rechazar una confirmación sin campos para modificar", async () => {
+    
+        const response = await request(app)
+            .patch(url)
+            .send({
+                confirm_pending_rejection_ids: [5, 6]
+            });
+        
+        expect(response.status).toBe(400);
+        
+        expect(response.body).toEqual({
+            error: "Debes indicar al menos un campo para modificar"
+        });
+    
+        expect(testController).not.toHaveBeenCalled();
+    });
+    
+    
+    
+    // ---------------------- FORMATOS DE CONFIRMACIÓN INCORRECTOS -------------------- //
+    
+    // Comprobar que la confirmación es un array no vacío
+    it.each([
+        { value: null },
+        { value: true },
+        { value: 5 },
+        { value: "5" },
+        { value: { id: 5 } },
+        { value: [] }
+    ])(
+        "debe rechazar un formato de confirmación incorrecto: $value",
+        async ({ value }) => {
+        
+            const response = await request(app)
+                .patch(url)
+                .send({
+                    departure_at: validTripBody.departure_at,
+                    confirm_pending_rejection_ids: value
+                });
+            
+            expect(response.status).toBe(400);
+            
+            expect(response.body).toEqual({
+                error: "La confirmación debe contener una lista de identificadores de reservas"
+            });
+        
+            expect(testController).not.toHaveBeenCalled();
+        }
+    );
+    
+    
+    
+    // ---------------------- IDENTIFICADORES DE RESERVAS INCORRECTOS -------------------- //
+    
+    // Comprobar que todos los identificadores son enteros positivos válidos
+    it.each([
+        { ids: [0] },
+        { ids: [-5] },
+        { ids: [2.5] },
+        { ids: ["5"] },
+        { ids: [null] },
+        { ids: [true] },
+        { ids: [{ id: 5 }] },
+        { ids: [[5]] },
+        { ids: [2_147_483_648] },
+        { ids: [5, 0] },
+        { ids: [5, 5] }
+    ])(
+        "debe rechazar identificadores de reservas incorrectos: $ids",
+        async ({ ids }) => {
+        
+            const response = await request(app)
+                .patch(url)
+                .send({
+                    departure_at: validTripBody.departure_at,
+                    confirm_pending_rejection_ids: ids
+                });
+            
+            expect(response.status).toBe(400);
+            
+            expect(response.body).toEqual({
+                error: "Los identificadores de las reservas deben ser enteros positivos válidos y no estar repetidos"
+            });
+        
+            expect(testController).not.toHaveBeenCalled();
+        }
+    );
+    
+    
+    
+    // ---------------------- SEGURIDAD DE LA CONFIRMACIÓN -------------------- //
+    
+    it("no debe permitir modificar campos protegidos aunque se confirme el rechazo", async () => {
+    
+        const response = await request(app)
+            .patch(url)
+            .send({
+                departure_at: validTripBody.departure_at,
+                confirm_pending_rejection_ids: [5, 6],
+                status: "completed"
+            });
+        
+        expect(response.status).toBe(400);
+        
+        expect(response.body).toEqual({
+            error: "La petición contiene campos que no se pueden modificar"
+        });
+    
+        expect(testController).not.toHaveBeenCalled();
+    });
+
 });
