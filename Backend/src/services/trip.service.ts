@@ -29,7 +29,7 @@ import type { Transaction } from "sequelize";
 import type { Trip } from "../models/models.ts";
 import { HttpError } from "../utils/HttpError.ts";
 import connection from "../config/db.ts";
-import { Number } from "mongoose";
+
 
 
 // ---------------------- PERMISOS DE PUBLICACIÓN -------------------- //

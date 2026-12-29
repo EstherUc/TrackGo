@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
     publishTrip,
     getMyTrips,
-    updateTrip
+    updateTrip,
+    cancelTrip
 } from "../../src/services/trip.service.ts";
 
 import {
@@ -19,7 +20,8 @@ import {
     findTripPublisherById,
     findMyTrips,
     findTripByIdForUpdate,
-    updateTrip as updateTripInRepository
+    updateTrip as updateTripInRepository,
+    updateTripStatus
 } from "../../src/repositories/trip.repository.ts";
 
 import type {
@@ -51,7 +53,8 @@ vi.mock("../../src/repositories/trip.repository.ts", () => ({
     findTripPublisherById: vi.fn(),
     findMyTrips: vi.fn(),
     findTripByIdForUpdate: vi.fn(),
-    updateTrip: vi.fn()
+    updateTrip: vi.fn(),
+    updateTripStatus: vi.fn()
 }));
 
 // Simular las funciones internas del servicio de reservas
@@ -1902,6 +1905,280 @@ describe("Servicio de edición de viajes", () => {
         await expect(
             updateTrip(tripId, { capacity_l: 3000 }, carrierId)
         ).rejects.toBe(error);
+    });
+
+});
+
+// ---------------------- CANCELACIÓN DE VIAJES -------------------- //
+
+describe("Servicio de cancelación de viajes", () => {
+
+    const tripId = 100;
+
+    // Simular una transacción de Sequelize
+    const transaction = {} as Transaction;
+
+    let trip: Trip;
+
+
+    // Simular la ejecución de una transacción gestionada
+    async function executeTransaction<T>(
+        callback: (transaction: Transaction) => PromiseLike<T>
+    ): Promise<T> {
+
+        return await callback(transaction);
+    }
+
+
+    beforeEach(() => {
+
+        // Reiniciar los mocks antes de cada test
+        vi.resetAllMocks();
+
+        // Simular la transacción sin realizar una conexión a la BD
+        vi.spyOn(connection, "transaction")
+            .mockImplementation(
+                executeTransaction as typeof connection.transaction
+            );
+
+        // Crear una instancia independiente del viaje para cada test
+        trip = Trip.build({
+            ...expectedTripData,
+            id: tripId,
+            status: "published",
+            created_at: new Date(),
+            updated_at: new Date()
+        });
+
+        // Simular la recuperación del viaje
+        vi.mocked(findTripByIdForUpdate)
+            .mockResolvedValue(trip);
+
+        // Simular el rechazo de dos reservas
+        vi.mocked(rejectBookingsByTripId)
+            .mockResolvedValue(2);
+
+        // Simular la devolución del viaje con el estado actualizado
+        vi.mocked(updateTripStatus)
+            .mockImplementation(async (currentTrip, status) => {
+
+                return Trip.build({
+                    ...currentTrip.get({ plain: true }),
+                    status
+                });
+            });
+    });
+
+
+    afterEach(() => {
+
+        // Restaurar el método original de Sequelize
+        vi.restoreAllMocks();
+    });
+
+
+
+    // ---------------------- CANCELACIÓN CORRECTA -------------------- //
+
+    it.each([0, 2])(
+        "debe cancelar correctamente un viaje rechazando %i reservas",
+        async (rejectedBookings) => {
+
+            // Simular el número de reservas rechazadas
+            vi.mocked(rejectBookingsByTripId)
+                .mockResolvedValue(rejectedBookings);
+
+            // Cancelar el viaje
+            const result = await cancelTrip(tripId, carrierId);
+
+            // Comprobar el resultado de la cancelación
+            expect(result.id).toBe(tripId);
+            expect(result.status).toBe("cancelled");
+
+            // Comprobar que se inicia una única transacción
+            expect(connection.transaction).toHaveBeenCalledTimes(1);
+
+            // Comprobar que se recupera y bloquea el viaje
+            expect(findTripByIdForUpdate).toHaveBeenCalledTimes(1);
+            expect(findTripByIdForUpdate).toHaveBeenCalledWith(
+                tripId,
+                transaction
+            );
+
+            // Comprobar que solo se rechazan las reservas
+            // pendientes y confirmadas
+            expect(rejectBookingsByTripId).toHaveBeenCalledTimes(1);
+            expect(rejectBookingsByTripId).toHaveBeenCalledWith(
+                tripId,
+                ["pending", "confirmed"],
+                transaction
+            );
+
+            // Comprobar que se actualiza el estado del viaje
+            // utilizando la misma transacción
+            expect(updateTripStatus).toHaveBeenCalledTimes(1);
+            expect(updateTripStatus).toHaveBeenCalledWith(
+                trip,
+                "cancelled",
+                transaction
+            );
+
+            // Comprobar que no se vuelve a consultar al usuario
+            // porque los permisos se comprueban en los middlewares
+            expect(findTripPublisherById).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it("debe permitir cancelar un viaje publicado cuya salida ya ha pasado", async () => {
+
+        // Simular un viaje cuya salida estaba prevista hace una hora
+        trip.departure_at = new Date(
+            Date.now() - 60 * 60 * 1000
+        );
+
+        // Cancelar el viaje
+        const result = await cancelTrip(tripId, carrierId);
+
+        // Comprobar que la fecha de salida no impide la cancelación
+        expect(result.status).toBe("cancelled");
+
+        expect(updateTripStatus).toHaveBeenCalledWith(
+            trip,
+            "cancelled",
+            transaction
+        );
+    });
+
+
+
+    // ---------------------- EXISTENCIA Y PROPIEDAD -------------------- //
+
+    it("debe devolver 404 si el viaje no existe", async () => {
+
+        // Simular un viaje inexistente
+        vi.mocked(findTripByIdForUpdate)
+            .mockResolvedValue(null);
+
+        await expect(
+            cancelTrip(tripId, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 404,
+            message: "El viaje no existe"
+        });
+
+        // Comprobar que no se modifica ninguna reserva ni el viaje
+        expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        expect(updateTripStatus).not.toHaveBeenCalled();
+    });
+
+
+    it("debe devolver 403 si el viaje pertenece a otro transportista", async () => {
+
+        // Asignar el viaje a otro transportista
+        trip.carrier_id = 99;
+
+        await expect(
+            cancelTrip(tripId, carrierId)
+        ).rejects.toMatchObject({
+            name: "HttpError",
+            status: 403,
+            message: "Solo puedes gestionar tus propios viajes"
+        });
+
+        // Comprobar que no se modifica ninguna reserva ni el viaje
+        expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        expect(updateTripStatus).not.toHaveBeenCalled();
+    });
+
+
+
+    // ---------------------- ESTADOS NO PERMITIDOS -------------------- //
+
+    it.each([
+        "cancelled",
+        "in_transit",
+        "completed"
+    ] as const)(
+        "debe devolver 409 si el viaje está en estado %s",
+        async (status) => {
+
+            // Establecer un estado que no permite la cancelación
+            trip.status = status;
+
+            await expect(
+                cancelTrip(tripId, carrierId)
+            ).rejects.toMatchObject({
+                name: "HttpError",
+                status: 409,
+                message: "Solo se pueden cancelar viajes publicados"
+            });
+
+            // Comprobar que no se modifica ninguna reserva ni el viaje
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+            expect(updateTripStatus).not.toHaveBeenCalled();
+        }
+    );
+
+
+
+    // ---------------------- GESTIÓN DE ERRORES -------------------- //
+
+    it("debe propagar los errores producidos al consultar el viaje", async () => {
+
+        // Simular un error durante la consulta del viaje
+        const error = new Error("Error al consultar el viaje");
+
+        vi.mocked(findTripByIdForUpdate)
+            .mockRejectedValue(error);
+
+        await expect(
+            cancelTrip(tripId, carrierId)
+        ).rejects.toBe(error);
+
+        // Comprobar que no se continúa con la cancelación
+        expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+        expect(updateTripStatus).not.toHaveBeenCalled();
+    });
+
+
+    it("debe propagar los errores producidos al rechazar las reservas", async () => {
+
+        // Simular un error en el servicio de Bookings
+        const error = new Error("Error al rechazar las reservas");
+
+        vi.mocked(rejectBookingsByTripId)
+            .mockRejectedValue(error);
+
+        await expect(
+            cancelTrip(tripId, carrierId)
+        ).rejects.toBe(error);
+
+        // Comprobar que no se intenta actualizar el viaje
+        expect(updateTripStatus).not.toHaveBeenCalled();
+    });
+
+
+    it("debe propagar los errores producidos al actualizar el estado del viaje", async () => {
+
+        // Simular un error durante la actualización del viaje
+        const error = new Error("Error al cancelar el viaje");
+
+        vi.mocked(updateTripStatus)
+            .mockRejectedValue(error);
+
+        await expect(
+            cancelTrip(tripId, carrierId)
+        ).rejects.toBe(error);
+
+        // Comprobar que el rechazo de reservas se había ejecutado
+        // utilizando la misma transacción
+        expect(rejectBookingsByTripId).toHaveBeenCalledWith(
+            tripId,
+            ["pending", "confirmed"],
+            transaction
+        );
     });
 
 });
