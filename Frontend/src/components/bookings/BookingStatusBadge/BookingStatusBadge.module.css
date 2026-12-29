@@ -1,0 +1,53 @@
+.badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.4rem 0.8rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+/* Pendiente */
+.pending {
+    background-color: #FFF4E5;
+    color: #9A5B00;
+    border-color: #F5D6A5;
+}
+
+/* Confirmada */
+.confirmed {
+    background-color: #E5F3EC;
+    color: #176B45;
+    border-color: #B8DEC9;
+}
+
+/* Rechazada */
+.rejected {
+    background-color: #FCE8EA;
+    color: #B92335;
+    border-color: #F2C2C8;
+}
+
+/* Cancelada */
+.cancelled {
+    background-color: #F1F3F5;
+    color: #64748B;
+    border-color: #E2E8F0;
+}
+
+/* En tránsito */
+.in_transit {
+    background-color: #E8EEF8;
+    color: #1E3154;
+    border-color: #C8D5EA;
+}
+
+/* Entregada */
+.delivered {
+    background-color: #E5F3EC;
+    color: #176B45;
+    border-color: #B8DEC9;
+}

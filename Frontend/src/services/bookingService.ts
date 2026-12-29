@@ -1,13 +1,12 @@
-import type {
-    Booking,
-    CreateBookingData,
-    UpdateBookingData
-} from "../types/booking.types.ts";
+import type { Booking, CreateBookingData, UpdateBookingData } from "../types/booking.types.ts";
 
 // ---------------------- CONFIGURACIÓN ---------------------- //
 
 const API_URL = import.meta.env.VITE_API_URL;
 
+if (!API_URL) {
+    throw new Error("No está configurada la URL del backend");
+}
 
 // ---------------------- PETICIÓN HTTP ---------------------- //
 
@@ -15,12 +14,12 @@ const request = async <T>(
     endpoint: string,
     options: RequestInit = {}
 ): Promise<T> => {
-
     const response = await fetch(`${API_URL}${endpoint}`, {
         ...options,
-        credentials: "include",
+        credentials: "include", // El login utiliza cookies
         headers: {
             "Content-Type": "application/json",
+            // "Authorization": `Bearer ${import.meta.env.VITE_DEV_TOKEN}`, //CAS PRUEBA mientras no tengamos ventana de login
             ...options.headers
         }
     });
@@ -38,13 +37,13 @@ const request = async <T>(
 // ---------------------- CONSULTAR RESERVAS ---------------------- //
 
 // Obtener todas las reservas del usuario autenticado
-export const getBookings = async (): Promise<Booking[]> => {
+const getBookings = async (): Promise<Booking[]> => {
     return await request<Booking[]>("/bookings");
 };
 
 
 // Obtener una reserva por su ID
-export const getBookingById = async (id: number): Promise<Booking> => {
+const getBookingById = async (id: number): Promise<Booking> => {
     return await request<Booking>(`/bookings/${id}`);
 };
 
@@ -52,7 +51,7 @@ export const getBookingById = async (id: number): Promise<Booking> => {
 // ---------------------- CREAR RESERVAS ---------------------- //
 
 // Crear una nueva reserva
-export const createBooking = async (
+const createBooking = async (
     bookingData: CreateBookingData
 ): Promise<Booking> => {
 
@@ -66,7 +65,7 @@ export const createBooking = async (
 // ---------------------- MODIFICAR RESERVAS ---------------------- //
 
 // Modificar una reserva pendiente
-export const updateBooking = async (
+const updateBooking = async (
     id: number,
     bookingData: UpdateBookingData
 ): Promise<Booking> => {
@@ -81,7 +80,7 @@ export const updateBooking = async (
 // ---------------------- CAMBIAR ESTADO DE RESERVAS ---------------------- //
 
 // Confirmar una reserva
-export const confirmBooking = async (id: number): Promise<Booking> => {
+const confirmBooking = async (id: number): Promise<Booking> => {
     return await request<Booking>(`/bookings/${id}/confirm`, {
         method: "PATCH"
     });
@@ -89,7 +88,7 @@ export const confirmBooking = async (id: number): Promise<Booking> => {
 
 
 // Cancelar una reserva
-export const cancelBooking = async (id: number): Promise<Booking> => {
+const cancelBooking = async (id: number): Promise<Booking> => {
     return await request<Booking>(`/bookings/${id}/cancel`, {
         method: "PATCH"
     });
@@ -97,8 +96,18 @@ export const cancelBooking = async (id: number): Promise<Booking> => {
 
 
 // Rechazar una reserva
-export const rejectBooking = async (id: number): Promise<Booking> => {
+const rejectBooking = async (id: number): Promise<Booking> => {
     return await request<Booking>(`/bookings/${id}/reject`, {
         method: "PATCH"
     });
 };
+
+export{
+    getBookings,
+    getBookingById,
+    createBooking,
+    updateBooking,
+    confirmBooking,
+    cancelBooking,
+    rejectBooking
+}

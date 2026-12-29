@@ -416,7 +416,7 @@ const completeTripBookings = async (
     transaction: Transaction
 ): Promise<number> => {
 
-    return await bookingRepository.startTripBookings(
+    return await bookingRepository.completeTripBookings(
         tripId,
         transaction
     );
