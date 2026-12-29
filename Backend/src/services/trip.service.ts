@@ -3,7 +3,8 @@ import {
     findTripPublisherById,
     findMyTrips,
     findTripByIdForUpdate,
-    updateTrip as updateTripInRepository
+    updateTrip as updateTripInRepository,
+    updateTripStatus
 } from "../repositories/trip.repository.ts";
 
 import type {
@@ -28,6 +29,7 @@ import type { Transaction } from "sequelize";
 import type { Trip } from "../models/models.ts";
 import { HttpError } from "../utils/HttpError.ts";
 import connection from "../config/db.ts";
+
 
 
 // ---------------------- PERMISOS DE PUBLICACIÓN -------------------- //
@@ -495,9 +497,52 @@ async function updateTrip(tripId: number, body: UpdateTripBody, userId: number):
 }
 
 
+// ---------------------- GESTIÓN DEL ESTADO DE LOS VIAJES -------------------- //
+
+//Recuperar y bloquear un viaje comprobando que pertenece al transportista
+async function getOwnedTripForUpdate(tripId: number, carrierId: number, transaction: Transaction) {
+    
+    const trip = await findTripByIdForUpdate(tripId, transaction); //Recuperar el viaje y bloquear su fila durante la transacción
+
+    if(!trip){
+        throw new HttpError(404, "El viaje no existe");
+    }
+
+    if(trip.carrier_id !== carrierId){
+        throw new HttpError(403, "Solo puedes gestionar tus propios viajes");
+    }
+
+    return trip;
+}
+
+// ---------------------- CANCELACIÓN DE VIAJES -------------------- //
+
+// Cancelar un viaje del transportista autenticad y verificado
+async function cancelTrip(tripId: number, carrierId: number) {
+    
+    //Iniciar transacción para cancelar el viaje y rechazar sus reservas
+    const result = await connection.transaction(async (transaction) =>{
+        
+        const trip = await getOwnedTripForUpdate(tripId,carrierId,transaction); // Recuperar y bloquear el viaje (comprobando que le pertenece)
+
+        if(trip.status !== "published"){
+            throw new HttpError(409, "Solo se pueden cancelar viajes publicados");
+        }
+
+        await rejectBookingsByTripId(tripId, ["pending","confirmed"], transaction); //Rechazar las reservas pendientes y confirmadas del viaje
+        const cancelledTrip = await updateTripStatus(trip,"cancelled",transaction);
+
+        return cancelledTrip;
+    });
+
+    return result; //devolver el viaje una vez finalizada correctamente la transacción
+}
+
+
 
 export{
     publishTrip,
     getMyTrips,
-    updateTrip
+    updateTrip,
+    cancelTrip
 }
