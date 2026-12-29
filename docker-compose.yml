@@ -21,6 +21,7 @@ services:
     restart: unless-stopped
     environment:
       VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+      # VITE_DEV_TOKEN: ${VITE_DEV_TOKEN}
     ports:
       - "${FRONTEND_PORT}:5173"
     volumes:
