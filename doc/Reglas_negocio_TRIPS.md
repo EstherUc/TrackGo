@@ -1,8 +1,8 @@
 # TrackGo · Reglas de negocio de viajes (Trips)
 
-**Alcance:** MVP · **Actualización:** 26/12/2026
+**Alcance:** MVP · **Actualización:** 28/12/2026
 
-Referencia funcional para Trips y su coordinación con Bookings. Recoge las reglas definidas, no el estado de implementación. Los puntos aún por cerrar se distinguen en el apartado 7.
+Referencia funcional para Trips y su coordinación con Bookings. Recoge las reglas definidas y el contrato de integración, sin dar por finalizadas las tareas de desarrollo. Los puntos aún por cerrar se distinguen en el apartado 7.
 
 ## 1. Roles y permisos
 
@@ -13,9 +13,11 @@ Referencia funcional para Trips y su coordinación con Bookings. Recoge las regl
 | Consultar sus propios viajes | No | No | Sí | Sí |
 | Consultar reservas recibidas en sus viajes | No | No | Sí | Sí |
 | Publicar viajes | No | No | No | Sí |
+| Editar viajes propios (según condiciones) | No | No | No | Sí |
 
 - Cada cuenta tiene un único rol. Si un transportista necesita enviar mercancía, utiliza una cuenta de cliente independiente.
-- Perder la verificación no impide consultar el historial propio.
+- La solicitud de verificación del transportista permanece en `pending` hasta que el administrador la aprueba (`verified`) o la rechaza (`rejected`).
+- El acceso al historial propio no exige estar verificado.
 - Solo el transportista propietario puede modificar, cancelar, iniciar o finalizar sus viajes, respetando las reglas de cada operación.
 - El administrador conserva sus permisos de administración; no realiza operaciones en nombre de clientes o transportistas.
 - La identidad y los permisos se comprueban en el backend, nunca a partir de identificadores de usuario enviados por el cliente.
@@ -50,7 +52,7 @@ El cliente conserva el historial de sus reservas y puede consultar los datos del
 | Acción | Condiciones | Efecto sobre las reservas |
 |---|---|---|
 | Publicar | Transportista verificado; datos válidos y salida futura. | Ninguno. Estado inicial `published`. |
-| Editar | Viaje propio, publicado y con salida futura. | Según los campos modificados (apartado 4). |
+| Editar | Transportista verificado; viaje propio, publicado y con salida futura. | Según los campos modificados (apartado 4). |
 | Cancelar | Viaje propio todavía `published`, incluso después de la salida prevista. | `pending` y `confirmed` → `rejected`. |
 | Iniciar | Viaje propio en `published`. | `pending` → `rejected`; `confirmed` → `in_transit`. |
 | Finalizar | Viaje propio en `in_transit`, una vez entregadas todas las mercancías. | `in_transit` → `delivered`. |
@@ -66,10 +68,39 @@ El cliente conserva el historial de sus reservas y puede consultar los datos del
 
 | Campo o cambio | Regla |
 |---|---|
-| Origen, destino, fechas y puntos de recogida/entrega | Son condiciones esenciales. Si hay reservas confirmadas, no se permite modificarlas. Si no hay confirmadas, se permite el cambio y se rechazan las pendientes. |
+| Municipios de origen y destino | Solo editables antes de recibir la primera solicitud, independientemente de su estado. Después, para cambiar la ruta hay que cancelar el viaje y publicar otro. |
+| Fechas y horas de salida/llegada; puntos de recogida y entrega | Condiciones esenciales. Con reservas confirmadas no se permite el cambio. Con solicitudes pendientes requiere confirmación expresa del transportista antes de rechazarlas. Sin pendientes ni confirmadas, permitido. |
 | Aumentar capacidad de peso o volumen | Permitido; mantiene las reservas existentes. |
 | Reducir capacidad de peso o volumen | Nunca por debajo de lo comprometido. Las solicitudes pendientes se mantienen; se avisa de las afectadas. |
 | `price_per_m3_cents` y `min_price_cents` | Solo editables antes de recibir la primera solicitud de reserva. Desde entonces ambas tarifas quedan bloqueadas, aunque las solicitudes se rechacen o cancelen. |
+
+### Confirmación de cambios esenciales
+
+```mermaid
+flowchart TD
+    A["Modificar fechas, horas o puntos"] --> B{"¿Hay reservas confirmadas?"}
+    B -->|Sí| C["409 · Cambio no permitido"]
+    B -->|No| D{"¿Hay solicitudes pendientes?"}
+    D -->|No| E["Guardar cambios"]
+    D -->|Sí| F["409 · Mostrar aviso y solicitudes afectadas"]
+    F --> G{"¿El transportista confirma?"}
+    G -->|No| H["Sin cambios"]
+    G -->|Sí| I["Revalidar bajo bloqueo"]
+    I -->|Condiciones válidas| J["Rechazar pendientes y guardar cambios"]
+    I -->|Nuevas pendientes o confirmadas| K["Solicitar confirmación de nuevo o impedir el cambio"]
+```
+
+**Edición — `PATCH /trips/:id`:**
+
+| Resultado | Respuesta | Efecto |
+|---|---|---|
+| Edición válida, incluso sin cambios reales | HTTP 200: `data`, `warnings` | Guarda solo cambios reales; las advertencias de capacidad no impiden guardar. |
+| Cambio esencial con pendientes sin confirmación suficiente | HTTP 409: `requires_confirmation: true`, `code: PENDING_BOOKINGS_WILL_BE_REJECTED`, `error`, `booking_ids` | No modifica el viaje ni las reservas. |
+| Conflicto de estado o restricciones de reservas | HTTP 409: `error` | No modifica el viaje ni las reservas. |
+
+Para confirmar, el frontend debe repetir el mismo PATCH con los campos que desea modificar y `confirm_pending_rejection_ids` (lista de identificadores aceptados en el aviso). No existe un endpoint independiente de confirmación.
+
+El servidor comprueba de nuevo todas las reglas dentro de una nueva transacción. Si hay nuevas solicitudes pendientes no incluidas en la confirmación, devuelve otro aviso; si alguna reserva ha pasado a confirmada, impide el cambio. Las solicitudes que ya no están pendientes no se rechazan. El rechazo y la edición se guardan conjuntamente. No se mantiene ninguna transacción abierta mientras el transportista decide.
 
 ### Capacidad comprometida
 
@@ -82,7 +113,9 @@ El cliente conserva el historial de sus reservas y puede consultar los datos del
 
 Si la capacidad disponible es insuficiente al confirmar una solicitud, esta permanece `pending` y puede volver a valorarse si se libera capacidad (P3-RN13).
 
-**Reducción voluntaria — decisión de Trips:** si alguna solicitud pendiente deja de caber tras reducir la capacidad, se avisa al transportista, pero ninguna se rechaza automáticamente. El transportista puede rechazarla expresamente o mantenerla pendiente por si posteriormente se libera o amplía la capacidad. Al confirmar una reserva se comprueba de nuevo el peso y volumen disponibles. Si se necesita reducir por debajo de lo confirmado, no se permite: el transportista puede cancelar el viaje y publicar otro.
+**Reducción voluntaria — decisión de Trips:** si alguna solicitud pendiente no cabe con la capacidad disponible resultante de la reducción, se avisa al transportista, pero ninguna se rechaza automáticamente. El transportista puede rechazarla expresamente o mantenerla pendiente por si posteriormente se libera o amplía la capacidad. Al confirmar una reserva se comprueba de nuevo el peso y volumen disponibles. Si se necesita reducir por debajo de lo confirmado, no se permite: el transportista puede cancelar el viaje y publicar otro.
+
+La respuesta de edición incluye en `warnings` el código `PENDING_BOOKINGS_WITH_INSUFFICIENT_CAPACITY`, un mensaje y los `booking_ids` afectados. Se comprueba cada pendiente por separado, no la suma de todas ellas. Si la misma edición implica rechazar las pendientes por un cambio esencial, este aviso de capacidad no es necesario.
 
 Ejemplo: reducir de 100 a 70 kg con 40 kg comprometidos deja 30 kg disponibles. Una solicitud de 80 kg sigue `pending`; podrá confirmarse si se amplía la oferta y existe capacidad suficiente. Esta regla evita perder solicitudes y es coherente con P3-RN13.
 
@@ -101,7 +134,7 @@ Bookings calcula el importe al solicitar y lo recalcula si el cliente modifica u
 | Ordenación | Cercanía cuando se aplica proximidad | Fecha de salida (desc. por defecto), origen o destino; asc./desc. |
 | Paginación | Backend | Backend |
 
-**Proximidad:** radio independiente para origen y destino, utilizando coordenadas de municipios. Sin radio se busca el municipio exacto; con radio, resultados del más próximo al más lejano. Si se aplican ambos radios, la propuesta es ordenar por la suma de las dos distancias. La distancia es en línea recta (Haversine), no kilómetros por carretera. La propuesta de búsqueda por proximidad y ordenación combinada se consensuará con Persona 1, responsable de la implementación del buscador público.
+**Proximidad:** radio independiente para origen y destino, utilizando coordenadas de municipios. Sin radio se busca el municipio exacto; con radio, resultados del más próximo al más lejano. Si se aplican ambos radios, la propuesta es ordenar por la suma de las dos distancias. La distancia es en línea recta (Haversine), no kilómetros por carretera. Como desempate en la propuesta, se prioriza la fecha de salida más próxima. La propuesta de búsqueda por proximidad y ordenación combinada se consensuará con Persona 1, responsable de la implementación del buscador público.
 
 **Mis viajes — `GET /trips/my-trips`:**
 
@@ -132,27 +165,29 @@ flowchart TD
 
 Las operaciones que afecten a capacidad, tarifas y estados (incluida la creación de la primera solicitud) deben coordinar el mismo bloqueo de fila del viaje (`SELECT ... FOR UPDATE`) y revalidar bajo ese bloqueo. No mantener transacciones abiertas mientras el usuario confirma un aviso.
 
-| Operación de Trips | Funciones internas necesarias de Bookings |
-|---|---|
-| Editar tarifas | Comprobar si existe alguna solicitud, en cualquier estado. |
-| Editar capacidad | Consultar peso y volumen comprometidos; consultar pendientes para avisar de las afectadas (sin rechazarlas automáticamente). |
-| Editar condiciones esenciales | Comprobar si existen confirmadas; obtener y rechazar las solicitudes pendientes cuando se permite el cambio. |
-| Cancelar | Rechazar pendientes y confirmadas. |
-| Iniciar | Rechazar pendientes y pasar confirmadas a `in_transit`. |
-| Finalizar | Pasar reservas `in_transit` a `delivered`. |
+Las funciones internas de Bookings reciben `tripId` y la transacción obligatoria (`Transaction`). Los nombres de las funciones ya están definidos:
 
-La incorporación de estas funciones internas está acordada; faltan sus nombres, parámetros y valores de retorno. Las actualizaciones automáticas no deben depender de peticiones HTTP ni de validaciones propias de los endpoints de reservas individuales.
+| Operación de Trips | Función de Bookings | Resultado |
+|---|---|---|
+| Editar municipios o tarifas | `hasBookingsByTripId(tripId, transaction)` | Booleano: existe alguna solicitud en cualquier estado. |
+| Editar capacidad | `getCommittedCapacityByTripId(tripId, transaction)` | `BookingCapacity`: volumen y peso comprometidos. |
+| Editar capacidad o condiciones esenciales | `getPendingBookingsByTripId(tripId, transaction)` | Lista de `PendingBooking`: identificador, volumen y peso. |
+| Editar condiciones esenciales | `hasConfirmedBookingsByTripId(tripId, transaction)` | Booleano: existen confirmadas. |
+| Editar condiciones esenciales tras confirmar | `rejectBookingsByTripId(tripId, ["pending"], transaction)` | Número de reservas actualizadas. |
+| Cancelar | `rejectBookingsByTripId(tripId, ["pending", "confirmed"], transaction)` | Número de reservas actualizadas. |
+| Iniciar | `startTripBookings(tripId, transaction)` | Número de reservas actualizadas. |
+| Finalizar | `completeTripBookings(tripId, transaction)` | Número de reservas actualizadas. |
+
+Los métodos de edición ya se han integrado en Trips. Los de cancelación, inicio y finalización se utilizarán en sus respectivas tareas. Las actualizaciones automáticas no deben aplicar las restricciones temporales de los endpoints de reservas individuales.
+
+Documentos complementarios: [Reglas de negocio de Bookings](Reglas_negocio_BOOKINGS.md) y [Contrato de integración de Bookings para Trips](Reglas_negocio_Bookings_para_Trips.md).
 
 ## 7. Puntos pendientes y mejoras futuras
 
 | Tema | Situación |
 |---|---|
-| Motivos de cancelación y rechazo | Ambas partes ven útil registrar un motivo al cancelar una reserva (especialmente confirmada) o un viaje completo. Falta acordar el cambio en BD, si es obligatorio y los motivos de los rechazos automáticos. |
-| Contrato técnico de Bookings | Acordada la transacción compartida; faltan las firmas de los métodos internos. |
-| Permisos de gestión de viajes existentes tras perder la verificación | Concretar si se restringe la edición; preservar el historial y coordinar las acciones necesarias para resolver viajes y reservas existentes. |
+| Motivos de cancelación y rechazo | Ambas partes ven útil registrar un motivo al cancelar una reserva (especialmente confirmada) o un viaje completo. Actualmente no se exige motivo en Bookings. Falta acordar el cambio en BD, si es obligatorio y los motivos de los rechazos automáticos. |
+| Búsqueda por proximidad | Acordar con Persona 1 el criterio de ordenación combinada y desempate. |
 
-**Fuera del MVP y/o mejoras futuras:** cuentas con varios roles, pagos reales y política económica de cancelaciones, seguimiento GPS, notificaciones en tiempo real y confirmación individual de entrega. Los cambios de estado y disponibilidad deben funcionar sin WebSockets.
 
 ---
-
-
