@@ -8,7 +8,8 @@ import type { Trip } from "../../src/models/models.ts";
 import {
     findMyTrips,
     findTripByIdForUpdate,
-    updateTrip
+    updateTrip,
+    updateTripStatus
 } from "../../src/repositories/trip.repository.ts";
 
 import type {
@@ -682,6 +683,100 @@ describe("Repositorio de viajes - Edición de viajes", () => {
                 { capacity_l: 3500 },
                 transaction
             )
+        ).rejects.toBe(error);
+    });
+
+});
+
+
+// ---------------------- CAMBIOS DE ESTADO DEL VIAJE -------------------- //
+
+describe("Repositorio de viajes - Cambios de estado", () => {
+
+    // Simular una transacción de Sequelize
+    const transaction = {} as Transaction;
+
+    // Simular una instancia del modelo Trip
+    const trip = {
+        id: 21,
+        carrier_id: carrierId,
+        status: "published",
+        update: updateMock
+    } as unknown as Trip;
+
+
+    beforeEach(() => {
+
+        // Reiniciar los mocks antes de cada test
+        vi.resetAllMocks();
+
+        // Simular una actualización correcta
+        updateMock.mockResolvedValue(trip);
+    });
+
+
+    // ---------------------- ACTUALIZACIÓN DEL ESTADO -------------------- //
+
+    it.each([
+        "cancelled",
+        "in_transit",
+        "completed"
+    ] as const)(
+        "debe actualizar el estado del viaje a %s utilizando la transacción recibida",
+        async (status) => {
+
+            // Actualizar el estado del viaje
+            await updateTripStatus(trip, status, transaction);
+
+            // Comprobar que se realiza una única actualización
+            expect(updateMock).toHaveBeenCalledTimes(1);
+
+            // Comprobar que solo se modifica el estado
+            // y que se utiliza la misma transacción
+            expect(updateMock).toHaveBeenCalledWith(
+                { status },
+                { transaction }
+            );
+        }
+    );
+
+
+    it("debe devolver el viaje con el estado actualizado", async () => {
+
+        // Simular el resultado devuelto por Sequelize
+        const updatedTrip = {
+            ...trip,
+            status: "cancelled"
+        };
+
+        updateMock.mockResolvedValue(updatedTrip);
+
+        // Actualizar el estado del viaje
+        const response = await updateTripStatus(
+            trip,
+            "cancelled",
+            transaction
+        );
+
+        // Comprobar que devuelve la instancia actualizada
+        expect(response).toBe(updatedTrip);
+    });
+
+
+    // ---------------------- GESTIÓN DE ERRORES -------------------- //
+
+    it("debe propagar los errores producidos al actualizar el estado", async () => {
+
+        // Simular un error durante la actualización
+        const error = new Error(
+            "Error al actualizar el estado del viaje"
+        );
+
+        updateMock.mockRejectedValue(error);
+
+        // Comprobar que el repositorio no oculta el error
+        await expect(
+            updateTripStatus(trip, "cancelled", transaction)
         ).rejects.toBe(error);
     });
 
