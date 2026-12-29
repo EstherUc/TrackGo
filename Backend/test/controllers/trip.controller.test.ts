@@ -5,13 +5,15 @@ import request from "supertest";
 import {
     publishTripController,
     getMyTripsController,
-    updateTripController
+    updateTripController,
+    cancelTripController
 } from "../../src/controllers/trip.controller.ts";
 
 import {
     publishTrip,
     getMyTrips,
-    updateTrip
+    updateTrip,
+    cancelTrip
 } from "../../src/services/trip.service.ts";
 
 import { myTripsValidator } from "../../src/validators/trip.validator.ts";
@@ -30,7 +32,8 @@ import { body } from "express-validator";
 vi.mock("../../src/services/trip.service.ts", () => ({
     publishTrip: vi.fn(),
     getMyTrips: vi.fn(),
-    updateTrip: vi.fn()
+    updateTrip: vi.fn(),
+    cancelTrip: vi.fn()
 }));
 
 
@@ -77,6 +80,9 @@ function createTestApp(user?: { id?: unknown }) {
         body("confirm_pending_rejection_ids").optional().isArray({ min: 1 }),
         updateTripController
     );
+
+    // Ruta de prueba para cancelar un viaje
+    app.post("/test/trips/:id/cancel", cancelTripController);
 
     // Registrar el middleware centralizado de errores
     app.use(errorHandler);
@@ -1112,6 +1118,217 @@ describe("Controlador de edición de viajes", () => {
             updateBody,
             carrierId
         );
+    });
+
+});
+
+
+// ---------------------- CANCELACIÓN DE VIAJES -------------------- //
+
+describe("Controlador de cancelación de viajes", () => {
+
+    const tripId = 100;
+
+    // Crear un viaje cancelado para simular la respuesta del servicio
+    const cancelledTrip = Trip.build({
+        ...createdTrip.get({ plain: true }),
+        id: tripId,
+        status: "cancelled"
+    });
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+    });
+
+
+    // ---------------------- CANCELACIÓN CORRECTA -------------------- //
+
+    it("debe cancelar correctamente un viaje", async () => {
+
+        const app = createTestApp({ id: carrierId });
+
+        // Simular la cancelación del viaje mediante el servicio
+        vi.mocked(cancelTrip).mockResolvedValue(cancelledTrip);
+
+        const response = await request(app)
+            .post(`/test/trips/${tripId}/cancel`);
+
+        // Comprobar el código HTTP y el contenido de la respuesta
+        expect(response.status).toBe(200);
+
+        expect(response.body).toEqual({
+            data: JSON.parse(JSON.stringify(cancelledTrip))
+        });
+
+        // Comprobar que se han delegado los identificadores correctos
+        expect(cancelTrip).toHaveBeenCalledTimes(1);
+        expect(cancelTrip).toHaveBeenCalledWith(
+            tripId,
+            carrierId
+        );
+    });
+
+
+    // ---------------------- AUTENTICACIÓN -------------------- //
+
+    it("debe devolver 401 si el usuario no está autenticado", async () => {
+
+        const app = createTestApp();
+
+        const response = await request(app)
+            .post(`/test/trips/${tripId}/cancel`);
+
+        expect(response.status).toBe(401);
+
+        expect(response.body).toEqual({
+            error: "No autorizado"
+        });
+
+        // Comprobar que no se ha ejecutado el servicio
+        expect(cancelTrip).not.toHaveBeenCalled();
+    });
+
+
+    it.each([
+        { value: undefined },
+        { value: null },
+        { value: "2" },
+        { value: 0 },
+        { value: -1 },
+        { value: 2.5 }
+    ])("debe devolver 401 ante un identificador de usuario inválido: $value",
+        async ({ value }) => {
+
+            const app = createTestApp({ id: value });
+
+            const response = await request(app)
+                .post(`/test/trips/${tripId}/cancel`);
+
+            expect(response.status).toBe(401);
+
+            expect(response.body).toEqual({
+                error: "No autorizado"
+            });
+
+            expect(cancelTrip).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it("no debe permitir autenticar al usuario mediante el body", async () => {
+
+        const app = createTestApp();
+
+        const response = await request(app)
+            .post(`/test/trips/${tripId}/cancel`)
+            .send({
+                carrier_id: carrierId
+            });
+
+        expect(response.status).toBe(401);
+
+        expect(cancelTrip).not.toHaveBeenCalled();
+    });
+
+
+    it("debe utilizar los identificadores de la ruta y del usuario autenticado", async () => {
+
+        const app = createTestApp({ id: carrierId });
+
+        vi.mocked(cancelTrip).mockResolvedValue(cancelledTrip);
+
+        // Enviar datos que no deben utilizarse para cancelar el viaje
+        const response = await request(app)
+            .post(`/test/trips/${tripId}/cancel`)
+            .send({
+                id: 999,
+                carrier_id: 999,
+                status: "completed"
+            });
+
+        expect(response.status).toBe(200);
+
+        // Comprobar que el controlador ignora los datos del body
+        expect(cancelTrip).toHaveBeenCalledTimes(1);
+
+        expect(cancelTrip).toHaveBeenCalledWith(
+            tripId,
+            carrierId
+        );
+    });
+
+
+    // ---------------------- ERRORES DEL SERVICIO -------------------- //
+
+    it.each([
+        {
+            status: 403,
+            message: "Solo puedes gestionar tus propios viajes"
+        },
+        {
+            status: 404,
+            message: "El viaje no existe"
+        },
+        {
+            status: 409,
+            message: "Solo se pueden cancelar viajes publicados"
+        }
+    ])("debe gestionar correctamente un error $status del servicio",
+        async ({ status, message }) => {
+
+            const app = createTestApp({ id: carrierId });
+
+            // Simular un error generado por las reglas de negocio
+            vi.mocked(cancelTrip).mockRejectedValue(
+                new HttpError(status, message)
+            );
+
+            const response = await request(app)
+                .post(`/test/trips/${tripId}/cancel`);
+
+            // Comprobar que se conserva el código y mensaje del error
+            expect(response.status).toBe(status);
+
+            expect(response.body).toEqual({
+                error: message
+            });
+
+            expect(cancelTrip).toHaveBeenCalledTimes(1);
+        }
+    );
+
+
+    // ---------------------- ERRORES INESPERADOS -------------------- //
+
+    it("debe devolver 500 ante un error inesperado del servicio", async () => {
+
+        const app = createTestApp({ id: carrierId });
+
+        // Evitar mostrar el error provocado en la consola
+        const consoleSpy = vi.spyOn(console, "error")
+            .mockImplementation(() => {});
+
+        try {
+
+            vi.mocked(cancelTrip).mockRejectedValue(
+                new Error("Detalle interno de prueba")
+            );
+
+            const response = await request(app)
+                .post(`/test/trips/${tripId}/cancel`);
+
+            expect(response.status).toBe(500);
+
+            // Comprobar que no se expone información interna
+            expect(response.body).toEqual({
+                error: "Error interno del servidor"
+            });
+
+        } finally {
+
+            // Restaurar el comportamiento original de console.error
+            consoleSpy.mockRestore();
+        }
     });
 
 });
