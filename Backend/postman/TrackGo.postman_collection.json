@@ -614,7 +614,7 @@
 								"header": [],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Polígono industrial de Bolueta, Bilbao\",\n    \"delivery_point\": \"Centro logístico de Villaverde, Madrid\",\n    \"departure_at\": \"2027-01-20T08:00:00+01:00\",\n    \"arrival_at\": \"2027-01-20T13:30:00+01:00\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
+									"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Almacén de prueba de cancelación Bilbao\",\n    \"delivery_point\": \"Almacén de prueba de cancelación Madrid\",\n    \"departure_at\": \"2027-01-22T07:00:00.000Z\",\n    \"arrival_at\": \"2027-01-22T12:30:00.000Z\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
 									"options": {
 										"raw": {
 											"language": "json"
@@ -996,6 +996,927 @@
 											"key": "userId",
 											"value": "2"
 										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Edición de viajes",
+					"item": [
+						{
+							"name": "Pruebas de error",
+							"item": [
+								{
+									"name": "Editar sin autenticación (401)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": 3000\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/27",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"27"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje como cliente (403)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": 3000\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/27",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"27"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar como transportista no verificado (403)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": 3000\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/27",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"27"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje con identificador inválido (400)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": 3000\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/abc",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"abc"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje sin campos editables (400)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/27",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"27"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar campos protegidos del viaje (400)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": 3000,\n    \"status\": \"completed\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/27",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"27"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje con capacidad inválida (400)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": -100\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/27",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"27"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje inexistente (404)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": 3000\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/999999",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"999999"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje con municipios iguales (400)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"destination_id\": 1057\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/48",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje con llegada anterior a la salida (400)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"arrival_at\": \"2027-01-20T06:00:00+01:00\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/48",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje con fecha de salida pasada (400)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"departure_at\": \"2025-01-20T08:00:00+01:00\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/48",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje de otro transportista (403)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": 3500\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/2",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"2"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje con estado no permitido (409)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": 3500\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/49",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"49"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar un viaje cuya salida ya ha pasado (409)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": 3500\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/50",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"50"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar municipios de un viaje con reservas (409)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"origin_id\": 4455,\n    \"destination_id\": 1057\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/48",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Editar tarifas de un viaje con reservas (409)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"price_per_m3_cents\": 5000,\n    \"min_price_cents\": 2000\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/48",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Modificación esencial con reservas pendientes (409 con confirmación)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"pickup_point\": \"Estación de San Mamés, Bilbao\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/48",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Confirmar rechazos con ids incorrectos (409)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"pickup_point\": \"Estación de San Mamés, Bilbao\",\n    \"confirm_pending_rejection_ids\": [999999]\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/48",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Modificación esencial con reservas confirmadas (409)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"pickup_point\": \"Estación de Abando, Bilbao\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/48",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Reducir capacidad por debajo de la comprometida (409)",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"capacity_l\": 500\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/48",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Confirmación de rechazos",
+							"item": [
+								{
+									"name": "Editar un viaje correctamente",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												""
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Editar un viaje correctamente (200)",
+							"request": {
+								"method": "PATCH",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"capacity_l\": 3000,\n    \"pickup_point\": \"Estación de Abando, Bilbao\",\n    \"price_per_m3_cents\": 4000\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/trips/48",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"48"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Reducir capacidad con reservas pendientes (200 con advertencia)",
+							"request": {
+								"method": "PATCH",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"capacity_l\": 1000\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/trips/48",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"48"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Confirmar rechazos y editar viaje correctamente (200)",
+							"request": {
+								"method": "PATCH",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"pickup_point\": \"Estación de San Mamés, Bilbao\",\n    \"confirm_pending_rejection_ids\": [40]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/trips/48",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"48"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Edición permitida con reservas confirmadas (200)",
+							"request": {
+								"method": "PATCH",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"capacity_l\": 800,\n    \"capacity_g\": 900000\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/trips/48",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"48"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Cancelación de viajes",
+					"item": [
+						{
+							"name": "Pruebas de error",
+							"item": [
+								{
+									"name": "Cancelar sin autenticación (401)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar como cliente (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar como transportista no verificado (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar con id inválido (400)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/abc/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"abc",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar un viaje inexistente (404)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/999999/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"999999",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar un viaje de otro transportista (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/2/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"2",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar un viaje en tránsito (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/75/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"75",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar un viaje completado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/76/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"76",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar un viaje ya cancelado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/77/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"77",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Cancelar un viaje sin reservas (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/77/cancel",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"77",
+										"cancel"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Cancelar un viaje con reservas (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/78/cancel",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"78",
+										"cancel"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Cancelar un viaje cuya salida ya ha pasado (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/50/cancel",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"50",
+										"cancel"
 									]
 								}
 							},

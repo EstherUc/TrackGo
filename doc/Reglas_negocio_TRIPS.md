@@ -1,8 +1,8 @@
 # TrackGo · Reglas de negocio de viajes (Trips)
 
-**Alcance:** MVP · **Actualización:** 28/12/2026
+**Alcance:** MVP · **Actualización:** 30/12/2026
 
-Referencia funcional para Trips y su coordinación con Bookings. Recoge las reglas definidas y el contrato de integración, sin dar por finalizadas las tareas de desarrollo. Los puntos aún por cerrar se distinguen en el apartado 7.
+Referencia funcional para Trips y su coordinación con Bookings. Recoge las reglas definidas y el contrato de integración, sin dar por finalizadas las tareas de desarrollo.
 
 ## 1. Roles y permisos
 
@@ -14,6 +14,7 @@ Referencia funcional para Trips y su coordinación con Bookings. Recoge las regl
 | Consultar reservas recibidas en sus viajes | No | No | Sí | Sí |
 | Publicar viajes | No | No | No | Sí |
 | Editar viajes propios (según condiciones) | No | No | No | Sí |
+| Cancelar viajes propios (según condiciones) | No | No | No | Sí |
 
 - Cada cuenta tiene un único rol. Si un transportista necesita enviar mercancía, utiliza una cuenta de cliente independiente.
 - La solicitud de verificación del transportista permanece en `pending` hasta que el administrador la aprueba (`verified`) o la rechaza (`rejected`).
@@ -53,7 +54,7 @@ El cliente conserva el historial de sus reservas y puede consultar los datos del
 |---|---|---|
 | Publicar | Transportista verificado; datos válidos y salida futura. | Ninguno. Estado inicial `published`. |
 | Editar | Transportista verificado; viaje propio, publicado y con salida futura. | Según los campos modificados (apartado 4). |
-| Cancelar | Viaje propio todavía `published`, incluso después de la salida prevista. | `pending` y `confirmed` → `rejected`. |
+| Cancelar | Transportista verificado; viaje propio todavía `published`, incluso después de la salida prevista. | `pending` y `confirmed` → `rejected`. |
 | Iniciar | Viaje propio en `published`. | `pending` → `rejected`; `confirmed` → `in_transit`. |
 | Finalizar | Viaje propio en `in_transit`, una vez entregadas todas las mercancías. | `in_transit` → `delivered`. |
 
@@ -63,6 +64,42 @@ El cliente conserva el historial de sus reservas y puede consultar los datos del
 - Para finalizar, el transportista confirma que ha entregado todas las mercancías; la confirmación individual del cliente queda para una fase futura.
 
 **Datos válidos:** municipios existentes y distintos; puntos de recogida y entrega obligatorios; llegada posterior a salida; volumen y peso positivos; tarifa positiva y precio mínimo no negativo. Fechas con zona horaria, litros, gramos y céntimos enteros. Todos los envíos se entregan en el punto de entrega del viaje (sin entrega a domicilio).
+
+### Cancelación de viajes
+
+**Endpoint:** `POST /trips/:id/cancel`
+
+No requiere body. El transportista debe estar autenticado, verificado y ser propietario del viaje.
+
+```mermaid
+flowchart LR
+    A["Viaje publicado"] --> B["Cancelar"]
+    B --> C["Viaje cancelado"]
+    B --> D["Reservas pendientes → rechazadas"]
+    B --> E["Reservas confirmadas → rechazadas"]
+    B --> F["Reservas rechazadas o canceladas → sin cambios"]
+
+    classDef cancelled fill:#FCE8E8,stroke:#B94040,color:#672323
+    classDef unchanged fill:#E5F4EB,stroke:#27824C,color:#173B29
+
+    class C,D,E cancelled
+    class F unchanged
+```
+
+| Resultado | Código HTTP |
+|---|---:|
+| Cancelación correcta | 200 |
+| Identificador inválido | 400 |
+| Usuario no autenticado | 401 |
+| Rol, verificación o propiedad no permitidos | 403 |
+| Viaje inexistente | 404 |
+| Viaje en tránsito, completado o ya cancelado | 409 |
+
+- Se permite cancelar viajes publicados con o sin reservas, incluso después de la hora prevista de salida.
+- El viaje y sus reservas se actualizan dentro de la misma transacción; si falla alguna operación, se deshacen todos los cambios.
+- Los viajes cancelados se conservan en el historial.
+
+**Frontend (recomendación):** mostrar un aviso de confirmación antes de cancelar, informando de que las reservas pendientes y confirmadas serán rechazadas. La API ejecuta la cancelación en una única petición.
 
 ## 4. Edición y capacidad
 
@@ -178,16 +215,9 @@ Las funciones internas de Bookings reciben `tripId` y la transacción obligatori
 | Iniciar | `startTripBookings(tripId, transaction)` | Número de reservas actualizadas. |
 | Finalizar | `completeTripBookings(tripId, transaction)` | Número de reservas actualizadas. |
 
-Los métodos de edición ya se han integrado en Trips. Los de cancelación, inicio y finalización se utilizarán en sus respectivas tareas. Las actualizaciones automáticas no deben aplicar las restricciones temporales de los endpoints de reservas individuales.
+Los métodos de edición y cancelación ya están integrados en Trips. Los de inicio y finalización se integrarán en sus respectivas tareas. Las actualizaciones automáticas no deben aplicar las restricciones temporales de los endpoints de reservas individuales.
 
 Documentos complementarios: [Reglas de negocio de Bookings](Reglas_negocio_BOOKINGS.md) y [Contrato de integración de Bookings para Trips](Reglas_negocio_Bookings_para_Trips.md).
-
-## 7. Puntos pendientes y mejoras futuras
-
-| Tema | Situación |
-|---|---|
-| Motivos de cancelación y rechazo | Ambas partes ven útil registrar un motivo al cancelar una reserva (especialmente confirmada) o un viaje completo. Actualmente no se exige motivo en Bookings. Falta acordar el cambio en BD, si es obligatorio y los motivos de los rechazos automáticos. |
-| Búsqueda por proximidad | Acordar con Persona 1 el criterio de ordenación combinada y desempate. |
 
 
 ---

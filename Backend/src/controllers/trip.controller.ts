@@ -1,7 +1,11 @@
 import type { Request, RequestHandler } from "express";
-
 import type { CreateTripBody, MyTripsFilters, MyTripsQuery, UpdateTripBody } from "../types/trip.types.ts";
-import { publishTrip, getMyTrips, updateTrip } from "../services/trip.service.ts";
+import {
+    publishTrip,
+    getMyTrips,
+    updateTrip,
+    cancelTrip
+} from "../services/trip.service.ts";
 import { HttpError } from "../utils/HttpError.ts";
 import { matchedData } from "express-validator";
 
@@ -29,7 +33,7 @@ const publishTripController: RequestHandler = async (req, res) => {
 
 // ---------------------- CONSULTAR MIS VIAJES -------------------- //
 
-//Consultar los viajes propios del transportista autenticado
+//Consultar los viajes del transportista 
 const getMyTripsController: RequestHandler = async (req, res) => {
 
     const userId = req.user?.id; // Obtener el identificador del usuario autenticado
@@ -91,7 +95,7 @@ const getMyTripsController: RequestHandler = async (req, res) => {
 
 // ---------------------- EDITAR VIAJE -------------------- //
 
-//Editar un viaje del transportista autenticado
+//Editar un viaje del transportista 
 const updateTripController: RequestHandler = async (req, res) => {
 
     const userId = req.user?.id; //Obtener el id del usuario autenticado
@@ -118,9 +122,31 @@ const updateTripController: RequestHandler = async (req, res) => {
 }
 
 
+// ---------------------- CANCELAR VIAJE -------------------- //
+
+//Cancelar un viaje del transportista
+const cancelTripController: RequestHandler = async (require, res) => {
+
+    const carrierId = require.user?.id; // Obtener el id del transportista autenticado
+
+    //Conmprobar que existe un id de usuario válido
+    if( typeof carrierId !== "number" || !Number.isInteger(carrierId) || carrierId <= 0){
+        throw new HttpError(401,"No autorizado");
+    }
+
+    const tripId = Number(require.params.id); // Obtener el id del viaje (previamente validado)
+    const trip = await cancelTrip(tripId,carrierId); // Cancelar el viaje mediante el servicio
+
+    res.status(200).json({data: trip}); // Devolver el viaje cancelado
+
+
+}
+
+
 
 export {
     publishTripController,
     getMyTripsController,
-    updateTripController
+    updateTripController,
+    cancelTripController
 };

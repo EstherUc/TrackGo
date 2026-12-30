@@ -1,4 +1,5 @@
 import { Trip, User, Location } from "../models/models.ts";
+import type { TripStatus } from "../models/trip.model.ts";
 import type { CreateTripData, MyTripsFilters, UpdateTripData } from "../types/trip.types.ts"; // para crear el viaje
 import type { InferAttributes, Transaction, WhereOptions, OrderItem } from "sequelize";
 import { Op } from "sequelize";
@@ -169,6 +170,14 @@ async function updateTrip(trip: Trip, data:UpdateTripData, transaction: Transact
 }
 
 
+// ---------------------- CAMBIOS DE ESTADO DEL VIAJE -------------------- //
+
+//Actualiza el estado del viaje dentro de la misma transacción
+async function updateTripStatus(trip: Trip, status: TripStatus, transaction: Transaction){
+    
+    return await trip.update({status}, {transaction});
+}
+
 
 
 
@@ -178,5 +187,6 @@ export {
     findTripPublisherById,
     findMyTrips,
     findTripByIdForUpdate,
-    updateTrip
+    updateTrip,
+    updateTripStatus
 }

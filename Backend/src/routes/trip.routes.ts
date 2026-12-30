@@ -1,8 +1,21 @@
 import { Router } from "express";
-import { publishTripController, getMyTripsController, updateTripController } from "../controllers/trip.controller.ts";
-import { publishTripValidator, myTripsValidator, updateTripValidator } from "../validators/trip.validator.ts";
+import {
+    publishTripController,
+    getMyTripsController,
+    updateTripController,
+    cancelTripController
+} from "../controllers/trip.controller.ts";
+
+import {
+    publishTripValidator,
+    myTripsValidator,
+    updateTripValidator,
+    tripIdValidator
+} from "../validators/trip.validator.ts";
 import { validateRequest } from "../middlewares/validation.middleware.ts";
 import isAuthenticated from "../middlewares/isAuthenticated.middleware.ts";
+import authorizeRole from "../middlewares/authorizeRole.middleware.ts";
+import requireVerification from "../middlewares/requireVerification.middleware.ts";
 
 
 
@@ -13,6 +26,7 @@ const tripRouter = Router();
 tripRouter.post( "/", isAuthenticated, publishTripValidator, validateRequest, publishTripController); // Publicar un viaje
 tripRouter.get("/my-trips",isAuthenticated, myTripsValidator, validateRequest, getMyTripsController); // Consultar los viajes del transportista autenticado
 tripRouter.patch("/:id", isAuthenticated, updateTripValidator, validateRequest, updateTripController); // Editar un viaje del transportista autenticado
+tripRouter.post("/:id/cancel", isAuthenticated, authorizeRole("carrier"), requireVerification, tripIdValidator, validateRequest, cancelTripController);
 
 
 
