@@ -1,4 +1,4 @@
-import type { Booking, CreateBookingData, UpdateBookingData } from "../types/booking.types.ts";
+import type { Booking, CreateBookingData, UpdateBookingData, CancelBookingData } from "../types/booking.types.ts";
 
 // ---------------------- CONFIGURACIÓN ---------------------- //
 
@@ -88,9 +88,10 @@ const confirmBooking = async (id: number): Promise<Booking> => {
 
 
 // Cancelar una reserva
-const cancelBooking = async (id: number): Promise<Booking> => {
+const cancelBooking = async (id: number, bookingData: CancelBookingData): Promise<Booking> => {
     return await request<Booking>(`/bookings/${id}/cancel`, {
-        method: "PATCH"
+        method: "PATCH",
+        body: JSON.stringify(bookingData)
     });
 };
 

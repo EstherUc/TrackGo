@@ -94,6 +94,24 @@ const updateStatus = async (
     return await booking.update({ status }, { transaction });
 };
 
+// Cancelar una reserva
+const cancel = async (
+    id: number,
+    cancel_description: string,
+    transaction?: Transaction
+): Promise<Booking | null> => {
+    const booking = await Booking.findByPk(id, { transaction });
+
+    if (!booking) {
+        return null;
+    }
+
+    return await booking.update({
+        status: "cancelled",
+        cancel_description
+    }, { transaction });
+};
+
 // ---------------------- FUNCIONES INTERNAS PARA TRIPS ---------------------- //
 
 // Comprobar si un viaje tiene alguna reserva, independientemente de su estado
@@ -263,6 +281,7 @@ export default {
     create,
     update,
     updateStatus,
+    cancel,
     existsByTripId,
     getCommittedCapacityByTripId,
     getPendingBookingsByTripId,
