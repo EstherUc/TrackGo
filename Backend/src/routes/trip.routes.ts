@@ -3,7 +3,8 @@ import {
     publishTripController,
     getMyTripsController,
     updateTripController,
-    cancelTripController
+    cancelTripController,
+    startTripController
 } from "../controllers/trip.controller.ts";
 
 import {
@@ -27,6 +28,7 @@ tripRouter.post( "/", isAuthenticated, publishTripValidator, validateRequest, pu
 tripRouter.get("/my-trips",isAuthenticated, myTripsValidator, validateRequest, getMyTripsController); // Consultar los viajes del transportista autenticado
 tripRouter.patch("/:id", isAuthenticated, updateTripValidator, validateRequest, updateTripController); // Editar un viaje del transportista autenticado
 tripRouter.post("/:id/cancel", isAuthenticated, authorizeRole("carrier"), requireVerification, tripIdValidator, validateRequest, cancelTripController);
+tripRouter.post("/:id/start", isAuthenticated,authorizeRole("carrier"), requireVerification, tripIdValidator, validateRequest,startTripController); // Iniciar un viaje el tranpostista y actualizar el estado de sus reservas
 
 
 
