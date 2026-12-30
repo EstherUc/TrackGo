@@ -568,7 +568,7 @@ async function startTrip(tripId: number, carrierId: number){
 // ---------------------- FINALIZACIÓN DE VIAJES -------------------- //
 
 // Finalizar un viaje del transportista (autenticado y verificado)
-async function completedTrip(tripId: number, carrierId: number){
+async function completeTrip(tripId: number, carrierId: number){
 
     const result = await connection.transaction( async (transaction) =>{
 
@@ -595,4 +595,5 @@ export{
     updateTrip,
     cancelTrip,
     startTrip,
+    completeTrip
 }
