@@ -1,9 +1,9 @@
 {
 	"info": {
-		"_postman_id": "1cc9ee27-d6f4-4529-9391-7f297c6f1792",
+		"_postman_id": "d3ad6cd1-3754-4785-9d21-15a6bb57f779",
 		"name": "TrackGo",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-		"_exporter_id": "34826687"
+		"_exporter_id": "60372912"
 	},
 	"item": [
 		{
@@ -135,6 +135,143 @@
 				},
 				{
 					"name": "Login usuario rol client",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var template = `",
+									"<style>",
+									"    .chart-container {",
+									"        max-width: 800px;",
+									"        margin: 20px auto;",
+									"        font-family: Arial, sans-serif;",
+									"    }",
+									"    .message {",
+									"        padding: 16px;",
+									"        border-radius: 6px;",
+									"        background: #f4f6f8;",
+									"        color: #333;",
+									"        text-align: center;",
+									"    }",
+									"</style>",
+									"",
+									"<div class=\"chart-container\">",
+									"    {{#if response.chartable}}",
+									"        <canvas id=\"responseChart\"></canvas>",
+									"    {{else}}",
+									"        <div class=\"message\">{{response.message}}</div>",
+									"    {{/if}}",
+									"</div>",
+									"",
+									"<script src=\"https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.min.js\"></script>",
+									"<script>",
+									"    pm.getData(function (err, value) {",
+									"        if (err || !value.response.chartable) {",
+									"            return;",
+									"        }",
+									"",
+									"        var chartData = value.response;",
+									"        var ctx = document.getElementById(\"responseChart\").getContext(\"2d\");",
+									"",
+									"        new Chart(ctx, {",
+									"            type: chartData.chartType,",
+									"            data: {",
+									"                labels: chartData.labels,",
+									"                datasets: [{",
+									"                    label: chartData.datasetLabel,",
+									"                    data: chartData.values,",
+									"                    backgroundColor: [",
+									"                        \"#36a2eb\",",
+									"                        \"#4bc0c0\",",
+									"                        \"#ffcd56\",",
+									"                        \"#ff6384\",",
+									"                        \"#9966ff\"",
+									"                    ],",
+									"                    borderColor: \"#2f80b7\",",
+									"                    borderWidth: 1",
+									"                }]",
+									"            },",
+									"            options: {",
+									"                responsive: true,",
+									"                legend: {",
+									"                    display: true",
+									"                },",
+									"                title: {",
+									"                    display: true,",
+									"                    text: chartData.title",
+									"                },",
+									"                scales: {",
+									"                    yAxes: [{",
+									"                        ticks: {",
+									"                            beginAtZero: true",
+									"                        }",
+									"                    }]",
+									"                }",
+									"            }",
+									"        });",
+									"    });",
+									"</script>",
+									"`;",
+									"",
+									"function constructVisualizerPayload() {",
+									"    var responseData;",
+									"",
+									"    try {",
+									"        responseData = pm.response.json();",
+									"    } catch (error) {",
+									"        return {",
+									"            response: {",
+									"                chartable: false,",
+									"                message: \"The response is not valid JSON.\"",
+									"            }",
+									"        };",
+									"    }",
+									"",
+									"    var labels = [];",
+									"    var values = [];",
+									"    var dataObject = responseData && responseData.data;",
+									"",
+									"    if (dataObject && typeof dataObject === \"object\" && !Array.isArray(dataObject)) {",
+									"        Object.keys(dataObject).forEach(function (key) {",
+									"            var value = dataObject[key];",
+									"",
+									"            if (typeof value === \"number\" && isFinite(value)) {",
+									"                labels.push(key);",
+									"                values.push(value);",
+									"            }",
+									"        });",
+									"    }",
+									"",
+									"    if (labels.length === 0) {",
+									"        return {",
+									"            response: {",
+									"                chartable: false,",
+									"                message: \"No numeric response fields were found to chart.\"",
+									"            }",
+									"        };",
+									"    }",
+									"",
+									"    return {",
+									"        response: {",
+									"            chartable: true,",
+									"            chartType: \"bar\",",
+									"            title: \"Numeric Response Data\",",
+									"            datasetLabel: \"Value\",",
+									"            labels: labels,",
+									"            values: values",
+									"        }",
+									"    };",
+									"}",
+									"",
+									"pm.visualizer.set(template, constructVisualizerPayload());"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
 					"request": {
 						"method": "POST",
 						"header": [],
@@ -192,39 +329,14 @@
 			"item": [
 				{
 					"name": "Listar reservas",
-					"protocolProfileBehavior": {
-						"disableBodyPruning": true
-					},
 					"request": {
 						"method": "GET",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
+						"header": [],
 						"url": {
-							"raw": "http://localhost:3000/bookings",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings"
 							]
@@ -236,25 +348,12 @@
 					"name": "Listar una reserva",
 					"request": {
 						"method": "GET",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"url": {
-							"raw": "http://localhost:3000/bookings/1",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/1",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
 								"1"
@@ -267,21 +366,10 @@
 					"name": "Crear una reserva cliente",
 					"request": {
 						"method": "POST",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"trip_id\": 48,\n    \"cargo_description\": \"Transporte de material informático 2\",\n    \"volume_l\": 800,\n    \"weight_g\": 300000\n}",
+							"raw": "{\n    \"trip_id\": 1,\n    \"cargo_description\": \"Transporte de material informático 1\",\n    \"volume_l\": 500,\n    \"weight_g\": 25000\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -289,12 +377,10 @@
 							}
 						},
 						"url": {
-							"raw": "http://localhost:3000/bookings",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings"
 							]
@@ -306,18 +392,7 @@
 					"name": "Modificar una reserva cliente",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"body": {
 							"mode": "raw",
 							"raw": "{\n    \"cargo_description\": \"Transporte de material informático 2\",\n    \"volume_l\": 750,\n    \"weight_g\": 30000\n}",
@@ -328,12 +403,10 @@
 							}
 						},
 						"url": {
-							"raw": "http://localhost:3000/bookings/5",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/5",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
 								"5"
@@ -346,28 +419,15 @@
 					"name": "Confirmar una reserva transportista",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "3",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "carrier",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"url": {
-							"raw": "http://localhost:3000/bookings/41/confirm",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/5/confirm",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
-								"41",
+								"5",
 								"confirm"
 							]
 						}
@@ -378,25 +438,21 @@
 					"name": "Cancelar una reserva cliente",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"cancel_description\": \"Ya no necesito realizar este envío.\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
 							}
-						],
+						},
 						"url": {
-							"raw": "http://localhost:3000/bookings/5/cancel",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/5/cancel",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
 								"5",
@@ -410,18 +466,7 @@
 					"name": "Rechazar una reserva transportista",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "2",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "carrier",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"body": {
 							"mode": "raw",
 							"raw": "",
@@ -432,12 +477,10 @@
 							}
 						},
 						"url": {
-							"raw": "http://localhost:3000/bookings/6/reject",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/6/reject",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
 								"6",
