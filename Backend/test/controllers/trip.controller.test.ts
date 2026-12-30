@@ -7,7 +7,8 @@ import {
     getMyTripsController,
     updateTripController,
     cancelTripController,
-    startTripController
+    startTripController,
+    completeTripController
 } from "../../src/controllers/trip.controller.ts";
 
 import {
@@ -15,7 +16,8 @@ import {
     getMyTrips,
     updateTrip,
     cancelTrip,
-    startTrip
+    startTrip,
+    completeTrip
 } from "../../src/services/trip.service.ts";
 
 import { myTripsValidator } from "../../src/validators/trip.validator.ts";
@@ -36,7 +38,8 @@ vi.mock("../../src/services/trip.service.ts", () => ({
     getMyTrips: vi.fn(),
     updateTrip: vi.fn(),
     cancelTrip: vi.fn(),
-    startTrip: vi.fn()
+    startTrip: vi.fn(),
+    completeTrip: vi.fn(),
 }));
 
 
@@ -1552,6 +1555,240 @@ describe("Controlador de inicio de viajes", () => {
             expect(response.status).toBe(500);
 
             // Comprobar que no se expone información interna
+            expect(response.body).toEqual({
+                error: "Error interno del servidor"
+            });
+
+        } finally {
+
+            // Restaurar el comportamiento original de console.error
+            consoleSpy.mockRestore();
+        }
+    });
+
+});
+
+
+// ---------------------- FINALIZACIÓN DE VIAJES -------------------- //
+
+describe("Controlador de finalización de viajes", () => {
+
+    const carrierId = 2;
+    const tripId = 1;
+
+    const completedTrip = {
+        id: tripId,
+        carrier_id: carrierId,
+        status: "completed"
+    } as Trip;
+
+
+    // Crear una aplicación de prueba aislando el controlador
+    function createTestApp(user?: unknown) {
+
+        const app = express();
+
+        app.use(express.json());
+
+        // Simular el usuario incorporado por el middleware de autenticación
+        app.use((req, res, next) => {
+            Object.assign(req, { user });
+            next();
+        });
+
+        app.post(
+            "/test/trips/:id/complete",
+            completeTripController
+        );
+
+        app.use(errorHandler);
+
+        return app;
+    }
+
+
+    beforeEach(() => {
+
+        vi.clearAllMocks();
+
+        // Simular la finalización correcta del viaje
+        vi.mocked(completeTrip).mockResolvedValue(completedTrip);
+    });
+
+
+    // ---------------------- FINALIZACIÓN CORRECTA -------------------- //
+
+    it("debe devolver 200 y el viaje finalizado correctamente", async () => {
+
+        const app = createTestApp({ id: carrierId });
+
+        const response = await request(app)
+            .post(`/test/trips/${tripId}/complete`);
+
+        expect(response.status).toBe(200);
+
+        expect(response.body).toEqual({
+            data: completedTrip
+        });
+
+        // Comprobar que se llama al servicio con los datos correctos
+        expect(completeTrip).toHaveBeenCalledWith(
+            tripId,
+            carrierId
+        );
+
+        expect(completeTrip).toHaveBeenCalledTimes(1);
+    });
+
+
+    // ---------------------- AUTENTICACIÓN -------------------- //
+
+    it("debe devolver 401 si no existe un usuario autenticado", async () => {
+
+        const app = createTestApp();
+
+        const response = await request(app)
+            .post(`/test/trips/${tripId}/complete`);
+
+        expect(response.status).toBe(401);
+
+        expect(response.body).toEqual({
+            error: "No autorizado"
+        });
+
+        expect(completeTrip).not.toHaveBeenCalled();
+    });
+
+
+    it.each([
+        undefined,
+        null,
+        "2",
+        0,
+        -1,
+        2.5
+    ])(
+        "debe devolver 401 si el identificador de usuario no es válido: %s",
+        async (invalidUserId) => {
+
+            const app = createTestApp({ id: invalidUserId });
+
+            const response = await request(app)
+                .post(`/test/trips/${tripId}/complete`);
+
+            expect(response.status).toBe(401);
+
+            expect(response.body).toEqual({
+                error: "No autorizado"
+            });
+
+            expect(completeTrip).not.toHaveBeenCalled();
+        }
+    );
+
+
+    // ---------------------- PROTECCIÓN DE DATOS -------------------- //
+
+    it("no debe permitir suplantar al transportista mediante el body", async () => {
+
+        const app = createTestApp();
+
+        const response = await request(app)
+            .post(`/test/trips/${tripId}/complete`)
+            .send({
+                carrier_id: carrierId
+            });
+
+        expect(response.status).toBe(401);
+
+        expect(completeTrip).not.toHaveBeenCalled();
+    });
+
+
+    it("debe ignorar los identificadores y estados enviados en el body", async () => {
+
+        const app = createTestApp({ id: carrierId });
+
+        const response = await request(app)
+            .post(`/test/trips/${tripId}/complete`)
+            .send({
+                id: 99,
+                carrier_id: 99,
+                status: "published"
+            });
+
+        expect(response.status).toBe(200);
+
+        // Utilizar únicamente el id de la ruta y del usuario autenticado
+        expect(completeTrip).toHaveBeenCalledWith(
+            tripId,
+            carrierId
+        );
+
+        expect(response.body.data.status).toBe("completed");
+    });
+
+
+    // ---------------------- ERRORES DEL SERVICIO -------------------- //
+
+    it.each([
+        {
+            status: 403,
+            message: "Solo puedes gestionar tus propios viajes"
+        },
+        {
+            status: 404,
+            message: "El viaje no existe"
+        },
+        {
+            status: 409,
+            message: "Solo se pueden finalizar viajes en tránsito"
+        }
+    ])(
+        "debe devolver $status cuando el servicio genera un error",
+        async ({ status, message }) => {
+
+            const app = createTestApp({ id: carrierId });
+
+            // Simular un error controlado del servicio
+            vi.mocked(completeTrip).mockRejectedValue(
+                new HttpError(status, message)
+            );
+
+            const response = await request(app)
+                .post(`/test/trips/${tripId}/complete`);
+
+            expect(response.status).toBe(status);
+
+            expect(response.body).toEqual({
+                error: message
+            });
+
+            expect(completeTrip).toHaveBeenCalledTimes(1);
+        }
+    );
+
+
+    it("debe devolver 500 ante un error inesperado del servicio", async () => {
+
+        const app = createTestApp({ id: carrierId });
+
+        // Evitar mostrar el error provocado en la consola
+        const consoleSpy = vi.spyOn(console, "error")
+            .mockImplementation(() => {});
+
+        try {
+
+            vi.mocked(completeTrip).mockRejectedValue(
+                new Error("Detalle interno de prueba")
+            );
+
+            const response = await request(app)
+                .post(`/test/trips/${tripId}/complete`);
+
+            expect(response.status).toBe(500);
+
+            // Comprobar que no se exponen detalles internos
             expect(response.body).toEqual({
                 error: "Error interno del servidor"
             });

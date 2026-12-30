@@ -5,7 +5,8 @@ import {
     getMyTrips,
     updateTrip,
     cancelTrip,
-    startTrip
+    startTrip,
+    completeTrip
 } from "../services/trip.service.ts";
 import { HttpError } from "../utils/HttpError.ts";
 import { matchedData } from "express-validator";
@@ -126,16 +127,16 @@ const updateTripController: RequestHandler = async (req, res) => {
 // ---------------------- CANCELAR VIAJE -------------------- //
 
 //Cancelar un viaje del transportista
-const cancelTripController: RequestHandler = async (require, res) => {
+const cancelTripController: RequestHandler = async (req, res) => {
 
-    const carrierId = require.user?.id; // Obtener el id del transportista autenticado
+    const carrierId = req.user?.id; // Obtener el id del transportista autenticado
 
     //Comprobar que existe un id de usuario válido
     if( typeof carrierId !== "number" || !Number.isInteger(carrierId) || carrierId <= 0){
         throw new HttpError(401,"No autorizado");
     }
 
-    const tripId = Number(require.params.id); // Obtener el id del viaje (previamente validado)
+    const tripId = Number(req.params.id); // Obtener el id del viaje (previamente validado)
     const trip = await cancelTrip(tripId,carrierId); // Cancelar el viaje mediante el servicio
 
     res.status(200).json({data: trip}); // Devolver el viaje cancelado
@@ -147,19 +148,37 @@ const cancelTripController: RequestHandler = async (require, res) => {
 // ---------------------- INICIO DE VIAJES -------------------- //
 
 //Iniciar un viaje del transportista
-const startTripController: RequestHandler = async (require, res) => {
+const startTripController: RequestHandler = async (req, res) => {
 
-    const carrierId = require.user?.id; // Obtener el id del usuario autenticado
+    const carrierId = req.user?.id; // Obtener el id del usuario autenticado
 
     //Comprobar que existe un identrificador de usuario válido
     if( typeof carrierId !== "number" || !Number.isInteger(carrierId) || carrierId <= 0){
         throw new HttpError(401,"No autorizado");
     }
 
-    const tripId = Number(require.params.id); // Obtener el id del viaje (previamente validado)
+    const tripId = Number(req.params.id); // Obtener el id del viaje (previamente validado)
     const trip = await startTrip(tripId, carrierId); // Iniciar el viaje mediante el servicio
 
     res.status(200).json({data: trip});
+}
+
+// ---------------------- FINALIZACIÓN DE VIAJES -------------------- //
+
+//Finalizar un viaje del transportista
+const completeTripController: RequestHandler = async (req, res) => {
+
+    const carrierId = req.user?.id; // Obtener el id del usuario autenticado
+
+    //Comprobar que existe un identificador autenticado y verificado
+    if(typeof carrierId !== "number" || !Number.isInteger(carrierId) || carrierId <= 0){
+        throw new HttpError(401, "No autorizado");
+    }
+
+    const tripId = Number(req.params.id); // Obtener el id del viaje (previamente validado)
+    const trip = await completeTrip(tripId, carrierId); //Finalizar el viaje mediante el servicio
+
+    res.status(200).json({data: trip}); // devolver el viaje actualizado
 }
 
 
@@ -169,5 +188,6 @@ export {
     getMyTripsController,
     updateTripController,
     cancelTripController,
-    startTripController
+    startTripController,
+    completeTripController
 };
