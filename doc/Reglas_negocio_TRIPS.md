@@ -16,6 +16,7 @@ Referencia funcional para Trips y su coordinación con Bookings. Recoge las regl
 | Editar viajes propios (según condiciones) | No | No | No | Sí |
 | Cancelar viajes propios (según condiciones) | No | No | No | Sí |
 | Iniciar viajes propios (según condiciones) | No | No | No | Sí |
+| Finalizar viajes propios (según condiciones) | No | No | No | Sí |
 
 - Cada cuenta tiene un único rol. Si un transportista necesita enviar mercancía, utiliza una cuenta de cliente independiente.
 - La solicitud de verificación del transportista permanece en `pending` hasta que el administrador la aprueba (`verified`) o la rechaza (`rejected`).
@@ -57,7 +58,7 @@ El cliente conserva el historial de sus reservas y puede consultar los datos del
 | Editar | Transportista verificado; viaje propio, publicado y con salida futura. | Según los campos modificados (apartado 4). |
 | Cancelar | Transportista verificado; viaje propio todavía `published`, incluso después de la salida prevista. | `pending` y `confirmed` → `rejected`. |
 | Iniciar | Transportista verificado; viaje propio en `published`, antes o después de la salida prevista. | `pending` → `rejected`; `confirmed` → `in_transit`. |
-| Finalizar | Viaje propio en `in_transit`, una vez entregadas todas las mercancías. | `in_transit` → `delivered`. |
+| Finalizar | Transportista verificado; viaje propio en `in_transit`, una vez entregadas todas las mercancías, antes o después de la llegada prevista. | `in_transit` → `delivered`. |
 
 - No se cancela un viaje que ya esté en tránsito ni se revierten los estados terminales.
 - Las reservas rechazadas o canceladas conservan su estado. El transportista puede rechazar solicitudes pendientes, pero no cancelar individualmente una reserva confirmada: puede cancelar el viaje completo.
@@ -138,6 +139,40 @@ flowchart LR
 - Las fechas previstas de salida y llegada no se modifican.
 - Una vez iniciado, el viaje deja de estar disponible para nuevas solicitudes y confirmaciones.
 - Las transiciones del viaje y sus reservas se realizan en la misma transacción; si falla alguna operación, se deshacen todos los cambios.
+
+### Finalización de viajes
+
+**Endpoint:** `POST /trips/:id/complete`
+
+No requiere body. Solo puede finalizarlo su transportista propietario, autenticado y verificado, mientras el viaje esté en tránsito.
+
+```mermaid
+flowchart LR
+    A["Viaje en tránsito"] --> B["Finalizar"]
+    B --> C["Viaje completado"]
+    B --> D["Reservas en tránsito → entregadas"]
+    B --> E["Reservas rechazadas o canceladas → sin cambios"]
+
+    classDef done fill:#E5F4EB,stroke:#27824C,color:#173B29
+    classDef unchanged fill:#F2F4F7,stroke:#687583,color:#35404D
+
+    class C,D done
+    class E unchanged
+```
+
+| Resultado | Código HTTP |
+|---|---:|
+| Finalización correcta: `data` con el viaje en `completed` | 200 |
+| Identificador inválido | 400 |
+| Usuario no autenticado | 401 |
+| Rol, verificación o propiedad no permitidos | 403 |
+| Viaje inexistente | 404 |
+| Viaje publicado, cancelado o ya completado | 409 |
+
+- Se permite finalizar viajes en tránsito con o sin reservas, antes o después de la hora prevista de llegada.
+- Al finalizar, el transportista confirma que ha entregado todas las mercancías. Las reservas en tránsito pasan automáticamente a `delivered`; las restantes conservan su estado.
+- Las fechas previstas de salida y llegada no se modifican. El estado `completed` es terminal y el viaje se conserva en el historial.
+- Se bloquea la fila del viaje y se actualizan el viaje y sus reservas dentro de la misma transacción. Si falla alguna operación, se deshacen todos los cambios. Si hay dos solicitudes de finalización simultáneas, solo una puede completarse; la otra obtiene HTTP 409.
 
 ## 4. Edición y capacidad
 
@@ -253,7 +288,7 @@ Las funciones internas de Bookings reciben `tripId` y la transacción obligatori
 | Iniciar | `startTripBookings(tripId, transaction)` | Número de reservas actualizadas. |
 | Finalizar | `completeTripBookings(tripId, transaction)` | Número de reservas actualizadas. |
 
-Los métodos de edición, cancelación e inicio ya están integrados en Trips. Las actualizaciones automáticas no deben aplicar las restricciones temporales de los endpoints de reservas individuales.
+Los métodos de edición, cancelación, inicio y finalización ya están integrados en Trips. Las actualizaciones automáticas no deben aplicar las restricciones temporales de los endpoints de reservas individuales.
 
 Documentos complementarios: [Reglas de negocio de Bookings](Reglas_negocio_BOOKINGS.md) y [Contrato de integración de Bookings para Trips](Reglas_negocio_Bookings_para_Trips.md).
 
