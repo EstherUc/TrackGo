@@ -4,7 +4,8 @@ import {
     publishTrip,
     getMyTrips,
     updateTrip,
-    cancelTrip
+    cancelTrip,
+    startTrip
 } from "../services/trip.service.ts";
 import { HttpError } from "../utils/HttpError.ts";
 import { matchedData } from "express-validator";
@@ -129,7 +130,7 @@ const cancelTripController: RequestHandler = async (require, res) => {
 
     const carrierId = require.user?.id; // Obtener el id del transportista autenticado
 
-    //Conmprobar que existe un id de usuario válido
+    //Comprobar que existe un id de usuario válido
     if( typeof carrierId !== "number" || !Number.isInteger(carrierId) || carrierId <= 0){
         throw new HttpError(401,"No autorizado");
     }
@@ -143,10 +144,30 @@ const cancelTripController: RequestHandler = async (require, res) => {
 }
 
 
+// ---------------------- INICIO DE VIAJES -------------------- //
+
+//Iniciar un viaje del transportista
+const startTripController: RequestHandler = async (require, res) => {
+
+    const carrierId = require.user?.id; // Obtener el id del usuario autenticado
+
+    //Comprobar que existe un identrificador de usuario válido
+    if( typeof carrierId !== "number" || !Number.isInteger(carrierId) || carrierId <= 0){
+        throw new HttpError(401,"No autorizado");
+    }
+
+    const tripId = Number(require.params.id); // Obtener el id del viaje (previamente validado)
+    const trip = await startTrip(tripId, carrierId); // Iniciar el viaje mediante el servicio
+
+    res.status(200).json({data: trip});
+}
+
+
 
 export {
     publishTripController,
     getMyTripsController,
     updateTripController,
-    cancelTripController
+    cancelTripController,
+    startTripController
 };
