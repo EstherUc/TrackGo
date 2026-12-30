@@ -1,9 +1,9 @@
 {
 	"info": {
-		"_postman_id": "d3ad6cd1-3754-4785-9d21-15a6bb57f779",
+		"_postman_id": "789bc1d9-c028-4c85-a400-0471cb237ac5",
 		"name": "TrackGo",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-		"_exporter_id": "60372912"
+		"_exporter_id": "34826687"
 	},
 	"item": [
 		{
@@ -2124,27 +2124,27 @@
 										}
 									},
 									"response": []
+								},
+								{
+									"name": "Iniciar viaje con reservas (200)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"start"
+											]
+										}
+									},
+									"response": []
 								}
 							]
-						},
-						{
-							"name": "Iniciar viaje con reservas (200)",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"url": {
-									"raw": "{{baseUrl}}/trips/48/start",
-									"host": [
-										"{{baseUrl}}"
-									],
-									"path": [
-										"trips",
-										"48",
-										"start"
-									]
-								}
-							},
-							"response": []
 						},
 						{
 							"name": "Iniciar viaje sin reservas antes de la salida prevista (200)",
@@ -2179,6 +2179,247 @@
 										"trips",
 										"96",
 										"start"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Finalización de viajes",
+					"item": [
+						{
+							"name": "Pruebas de error",
+							"item": [
+								{
+									"name": "Finalizar viaje ya completado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje como cliente (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/95/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"95",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje como transportista no verificado (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/95/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"95",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje con identificador inválido (400)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/abc/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"abc",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje inexistente (404)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/999999/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"999999",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje de otro transportista (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/2/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"2",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje cancelado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/77/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"77",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje publicado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/1/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"1",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje sin autenticación (401)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/95/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"95",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Finalizar viaje con reservas (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/48/complete",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"48",
+										"complete"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Finalizar viaje sin reservas antes de la llegada prevista (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/95/complete",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"95",
+										"complete"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Finalizar viaje después de la llegada prevista con reservas (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/96/complete",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"96",
+										"complete"
 									]
 								}
 							},
