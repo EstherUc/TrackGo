@@ -2,7 +2,7 @@ import { Router } from "express";
 import bookingController from "../controllers/booking.controller.ts";
 import isAuthenticated from "../middlewares/isAuthenticated.middleware.ts";
 import { validateRequest } from "../middlewares/validation.middleware.ts";
-import { bookingIdValidator, createBookingValidator, updateBookingValidator } from "../validators/booking.validator.ts";
+import { bookingIdValidator, createBookingValidator, updateBookingValidator, cancelBookingValidator } from "../validators/booking.validator.ts";
 
 const bookingsRouter = Router();
 
@@ -16,7 +16,7 @@ bookingsRouter.patch("/:id", isAuthenticated, bookingIdValidator, updateBookingV
 
 //Acciones sobre reservas
 bookingsRouter.patch("/:id/confirm", isAuthenticated, bookingIdValidator, validateRequest, bookingController.confirm); //Confirmar una reserva transportista
-bookingsRouter.patch("/:id/cancel", isAuthenticated, bookingIdValidator, validateRequest, bookingController.cancel); //Cancelar una reserva cliente
+bookingsRouter.patch("/:id/cancel", isAuthenticated, bookingIdValidator, cancelBookingValidator, validateRequest, bookingController.cancel); //Cancelar una reserva cliente
 bookingsRouter.patch("/:id/reject", isAuthenticated, bookingIdValidator, validateRequest, bookingController.reject); //Rechazar una reserva transportista
 
 export default bookingsRouter;

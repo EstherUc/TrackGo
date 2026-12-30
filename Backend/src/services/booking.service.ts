@@ -7,7 +7,7 @@ import Trip from "../models/trip.model.ts";
 import bookingRepository from "../repositories/booking.repository.ts";
 import type { BookingStatus } from "../models/booking.model.ts";
 import { HttpError } from "../utils/HttpError.ts";
-import type { UserRole, CreateBookingData, UpdateBookingData, BookingCapacity, PendingBooking } from "../types/booking.types.ts";
+import type { UserRole, CreateBookingData, UpdateBookingData, CancelBookingData, BookingCapacity, PendingBooking } from "../types/booking.types.ts";
 
 //Estados de las reservas que consumen capacidad
 const CAPACITY_STATUSES: BookingStatus[] = [
@@ -133,7 +133,8 @@ const create = async(userId:number, data:CreateBookingData)=>{
             volume_l: data.volume_l,
             weight_g: data.weight_g,
             total_price_cents: totalPrice,
-            status: "pending"
+            status: "pending",
+            cancel_description: null
         }, transaction);
     });
 
@@ -261,9 +262,10 @@ const confirm = async(bookingId:number, userId: number) =>{
 //-----------------------------------------------
 //CANCELA UNA RESERVA EL CLIENTE
 //cliente: puede cancelar sus reservas pendientes o confirmadas mientras el viaje siga publicado
+//Guarda el motivo de la cancelación
 //Al pasar la reserva al estado cancelado deja de consumir capacidad
 //-------------------------------------------------
-const cancel = async (bookingId:number, userId:number) =>{
+const cancel = async (bookingId:number, userId:number, data: CancelBookingData) =>{
     return connection.transaction(async (transaction) =>{
         const booking = await Booking.findByPk(bookingId, {transaction});
 
@@ -298,8 +300,12 @@ const cancel = async (bookingId:number, userId:number) =>{
 
         // Validar que el viaje está disponible
         validateTripAvailability(trip);
+        // Validar el motivo de la cancelación
+        if (typeof data.cancel_description !== "string" || !data.cancel_description.trim()) {
+            throw new HttpError(400, "Debes introducir un motivo de la cancelación");
+        }
         
-        return currentBooking.update({status:"cancelled"}, {transaction});
+        return bookingRepository.cancel(bookingId, data.cancel_description.trim(), transaction);
     });
 };
 
@@ -359,7 +365,7 @@ const getCommittedCapacityByTripId = async (
     return await bookingRepository.getCommittedCapacityByTripId(
         tripId,
         transaction
-    );getAll
+    );
 };
 
 // Obtener las reservas pendientes de un viaje

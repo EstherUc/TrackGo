@@ -22,6 +22,11 @@ export interface UpdateBookingData {
     weight_g: number;
 }
 
+// Datos modificables de una cancelación
+export interface CancelBookingData {
+    cancel_description: string;
+}
+
 
 // ---------------------- CAPACIDAD ---------------------- //
 
