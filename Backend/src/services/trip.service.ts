@@ -22,7 +22,8 @@ import {
     getCommittedCapacityByTripId,
     getPendingBookingsByTripId,
     hasConfirmedBookingsByTripId,
-    rejectBookingsByTripId
+    rejectBookingsByTripId,
+    startTripBookings
 } from "./booking.service.ts";
 
 import type { Transaction } from "sequelize";
@@ -539,10 +540,35 @@ async function cancelTrip(tripId: number, carrierId: number) {
 }
 
 
+// ---------------------- INICIO DE VIAJES -------------------- //
+
+// Iniciar un viaje del transportista (autenticado y verificado)
+async function startTrip(tripId: number, carrierId: number){
+
+    // Iniciar una transacción para actualizar el viaje y sus reservas
+    const result = await connection.transaction(async (transaction) => {
+
+        const trip = await getOwnedTripForUpdate(tripId, carrierId, transaction); // Recuperar y bloquear el viaje (comprobando que pertene al transportista)
+
+        if(trip.status !== "published"){
+            throw new HttpError(409, "Solo se pueden iniciar viajes publicados");
+        }
+
+        await startTripBookings(tripId,transaction); // Rechazar las reservas pendientes y pasar las confirmadas a en tránsito
+        const startedTrip = await updateTripStatus(trip, "in_transit", transaction); // Actualizar el estado del viaje
+
+        return startedTrip;
+    });
+
+    return result;
+}
+
+
 
 export{
     publishTrip,
     getMyTrips,
     updateTrip,
-    cancelTrip
+    cancelTrip,
+    startTrip
 }

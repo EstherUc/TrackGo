@@ -614,7 +614,7 @@
 								"header": [],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Almacén de prueba de cancelación Bilbao\",\n    \"delivery_point\": \"Almacén de prueba de cancelación Madrid\",\n    \"departure_at\": \"2027-01-22T07:00:00.000Z\",\n    \"arrival_at\": \"2027-01-22T12:30:00.000Z\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
+									"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Almacén de Bilbao\",\n    \"delivery_point\": \"Almacén de Madrid\",\n    \"departure_at\": \"2027-01-21T08:00:00.000Z\",\n    \"arrival_at\": \"2027-01-21T13:30:00.000Z\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
 									"options": {
 										"raw": {
 											"language": "json"
@@ -1917,6 +1917,268 @@
 										"trips",
 										"50",
 										"cancel"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Inicio de viajes",
+					"item": [
+						{
+							"name": "Pruebas de error",
+							"item": [
+								{
+									"name": "Viaje ya iniciado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar sin autenticación (401)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje como cliente (403)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje como transportista no verificado (403)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Id de viaje inválido (400)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/abc/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"abc",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Viaje inexistente (404)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/999999/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"999999",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje de otro transportista (403)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/2/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"2",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje cancelado (409)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/77/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"77",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje completado (409)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/76/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"76",
+												"start"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Iniciar viaje con reservas (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/48/start",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"48",
+										"start"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Iniciar viaje sin reservas antes de la salida prevista (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/95/start",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"95",
+										"start"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Iniciar viaje después de la salida prevista con reservas (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/96/start",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"96",
+										"start"
 									]
 								}
 							},
