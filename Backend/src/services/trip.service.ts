@@ -23,10 +23,11 @@ import {
     getPendingBookingsByTripId,
     hasConfirmedBookingsByTripId,
     rejectBookingsByTripId,
-    startTripBookings
+    startTripBookings,
+    completeTripBookings
 } from "./booking.service.ts";
 
-import type { Transaction } from "sequelize";
+import { Transaction } from "sequelize";
 import type { Trip } from "../models/models.ts";
 import { HttpError } from "../utils/HttpError.ts";
 import connection from "../config/db.ts";
@@ -564,11 +565,34 @@ async function startTrip(tripId: number, carrierId: number){
 }
 
 
+// ---------------------- FINALIZACIÓN DE VIAJES -------------------- //
+
+// Finalizar un viaje del transportista (autenticado y verificado)
+async function completedTrip(tripId: number, carrierId: number){
+
+    const result = await connection.transaction( async (transaction) =>{
+
+        const trip = await getOwnedTripForUpdate(tripId,carrierId,transaction); //Recuperar y bloquear el viaje (comprobando que pertenece al transportista)
+
+        if (trip.status !== "in_transit"){
+            throw new HttpError(409, "Solo se pueden finalizar viajes en tránsito");
+        }
+
+        await completeTripBookings(tripId, transaction); // Pasar las reservas en tránsito a entregadas
+        const completedTrip = await updateTripStatus(trip,"completed",transaction); // Actualizar el estado del viaje
+
+        return completedTrip;
+
+    });
+
+    return result;
+}
+
 
 export{
     publishTrip,
     getMyTrips,
     updateTrip,
     cancelTrip,
-    startTrip
+    startTrip,
 }
