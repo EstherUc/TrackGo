@@ -324,12 +324,28 @@ const updateTripValidator: ValidationChain[] = [
 ];
 
 
+// ---------------------- CANCELACIÓN DE VIAJES -------------------- //
+
+// Validar los datos recibidos para cancelar un viaje
+const cancelTripValidator: ValidationChain[] = [
+
+    // Validar el motivo obligatorio de la cancelación
+    body("cancel_description")
+        .isString()
+        .withMessage("El motivo de la cancelación debe ser un texto")
+        .bail()
+        .trim()
+        .notEmpty()
+        .withMessage("Debes introducir un motivo de la cancelación")
+];
+
 
 
 export {
     publishTripValidator,
     myTripsValidator,
     tripIdValidator,
-    updateTripValidator
+    updateTripValidator,
+    cancelTripValidator
 };
 
