@@ -1173,6 +1173,12 @@ describe("Ruta de cancelación de viajes", () => {
     const tripId = 100;
     const url = `/trips/${tripId}/cancel`;
 
+    const cancelDescription = "Avería en el vehículo";
+
+    const validCancelBody = {
+        cancel_description: cancelDescription
+    };
+
     // Simular una transacción de Sequelize
     const transaction = {} as Transaction;
 
@@ -1214,13 +1220,14 @@ describe("Ruta de cancelación de viajes", () => {
         vi.mocked(bookingRepository.rejectBookingsByTripId)
             .mockResolvedValue(2);
 
-        // Simular la actualización del estado del viaje
+        // Simular la actualización del estado y motivo del viaje
         vi.mocked(updateTripStatus)
-            .mockImplementation(async (currentTrip, status) => {
-
+            .mockImplementation(async (currentTrip, status, _transaction, description) => {
+            
                 return Trip.build({
                     ...currentTrip.get({ plain: true }),
-                    status
+                    status,
+                    cancel_description: description ?? null
                 });
             });
     });
@@ -1355,7 +1362,8 @@ describe("Ruta de cancelación de viajes", () => {
 
             const response = await request(app)
                 .post(`/trips/${id}/cancel`)
-                .set("Cookie", `token=${createTestToken(carrierId)}`);
+                .set("Cookie", `token=${createTestToken(carrierId)}`)
+                .send(validCancelBody);
 
             expect(response.status).toBe(400);
 
@@ -1369,6 +1377,123 @@ describe("Ruta de cancelación de viajes", () => {
         }
     );
 
+    // ---------------------- MOTIVO DE CANCELACIÓN -------------------- //
+
+    it("debe devolver 400 si no se proporciona un motivo de cancelación", async () => {
+    
+        const response = await request(app)
+            .post(url)
+            .set("Cookie", `token=${createTestToken(carrierId)}`)
+            .send({});
+    
+        expect(response.status).toBe(400);
+    
+        expect(response.body).toEqual({
+            error: "El motivo de la cancelación debe ser un texto"
+        });
+    
+        // Comprobar que no se ejecuta el servicio
+        expect(connection.transaction).not.toHaveBeenCalled();
+        expect(findTripByIdForUpdate).not.toHaveBeenCalled();
+    
+        expect(bookingRepository.rejectBookingsByTripId)
+            .not.toHaveBeenCalled();
+    
+        expect(updateTripStatus).not.toHaveBeenCalled();
+    });
+    
+    
+    it.each([
+        { value: null },
+        { value: 123 },
+        { value: true },
+        { value: ["Avería en el vehículo"] }
+    ])(
+            "debe devolver 400 si el motivo no es un texto: $value",
+            async ({ value }) => {
+        
+            const response = await request(app)
+                .post(url)
+                .set("Cookie", `token=${createTestToken(carrierId)}`)
+                .send({
+                        cancel_description: value
+                    });
+            
+                expect(response.status).toBe(400);
+            
+            expect(response.body).toEqual({
+                    error: "El motivo de la cancelación debe ser un texto"
+                });
+        
+            // Comprobar que no se inicia ninguna operación
+                expect(connection.transaction).not.toHaveBeenCalled();
+                expect(findTripByIdForUpdate).not.toHaveBeenCalled();
+        
+                expect(bookingRepository.rejectBookingsByTripId)
+                    .not.toHaveBeenCalled();
+        
+            expect(updateTripStatus).not.toHaveBeenCalled();
+        }
+    );
+    
+    
+    it.each([
+        "",
+        "   ",
+        "\t\n"
+    ])(
+            "debe devolver 400 si el motivo está vacío o solo contiene espacios",
+            async (value) => {
+        
+            const response = await request(app)
+                .post(url)
+                .set("Cookie", `token=${createTestToken(carrierId)}`)
+                .send({
+                        cancel_description: value
+                    });
+            
+                expect(response.status).toBe(400);
+            
+            expect(response.body).toEqual({
+                    error: "Debes introducir un motivo de la cancelación"
+                });
+        
+                expect(connection.transaction).not.toHaveBeenCalled();
+                expect(findTripByIdForUpdate).not.toHaveBeenCalled();
+        
+                expect(bookingRepository.rejectBookingsByTripId)
+                    .not.toHaveBeenCalled();
+        
+            expect(updateTripStatus).not.toHaveBeenCalled();
+        }
+    );
+    
+    
+    it("debe cancelar el viaje almacenando el motivo normalizado", async () => {
+    
+        const response = await request(app)
+            .post(url)
+            .set("Cookie", `token=${createTestToken(carrierId)}`)
+            .send({
+                    cancel_description: "   Avería en el vehículo   "
+                });
+        
+            expect(response.status).toBe(200);
+        
+            expect(response.body.data.status).toBe("cancelled");
+        
+            expect(response.body.data.cancel_description)
+                .toBe(cancelDescription);
+        
+        // Comprobar que se utiliza el motivo normalizado
+        expect(updateTripStatus).toHaveBeenCalledWith(
+            trip,
+            "cancelled",
+            transaction,
+            cancelDescription
+        );
+    });
+
 
 
     // ---------------------- REGLAS DE NEGOCIO -------------------- //
@@ -1380,7 +1505,8 @@ describe("Ruta de cancelación de viajes", () => {
 
         const response = await request(app)
             .post(url)
-            .set("Cookie", `token=${createTestToken(carrierId)}`);
+            .set("Cookie", `token=${createTestToken(carrierId)}`)
+            .send(validCancelBody);
 
         expect(response.status).toBe(404);
 
@@ -1402,7 +1528,8 @@ describe("Ruta de cancelación de viajes", () => {
 
         const response = await request(app)
             .post(url)
-            .set("Cookie", `token=${createTestToken(carrierId)}`);
+            .set("Cookie", `token=${createTestToken(carrierId)}`)
+            .send(validCancelBody);
 
         expect(response.status).toBe(403);
 
@@ -1425,7 +1552,8 @@ describe("Ruta de cancelación de viajes", () => {
 
             const response = await request(app)
                 .post(url)
-                .set("Cookie", `token=${createTestToken(carrierId)}`);
+                .set("Cookie", `token=${createTestToken(carrierId)}`)
+                .send(validCancelBody);
 
             expect(response.status).toBe(409);
 
@@ -1449,7 +1577,8 @@ describe("Ruta de cancelación de viajes", () => {
 
         const response = await request(app)
             .post(url)
-            .set("Cookie", `token=${createTestToken(carrierId)}`);
+            .set("Cookie", `token=${createTestToken(carrierId)}`)
+            .send(validCancelBody);
 
         expect(response.status).toBe(200);
 
@@ -1466,7 +1595,8 @@ describe("Ruta de cancelación de viajes", () => {
 
         const response = await request(app)
             .post(url)
-            .set("Cookie", `token=${createTestToken(carrierId)}`);
+            .set("Cookie", `token=${createTestToken(carrierId)}`)
+            .send(validCancelBody);
 
         expect(response.status).toBe(200);
 
@@ -1474,7 +1604,8 @@ describe("Ruta de cancelación de viajes", () => {
             data: {
                 id: tripId,
                 carrier_id: carrierId,
-                status: "cancelled"
+                status: "cancelled",
+                cancel_description: cancelDescription
             }
         });
 
@@ -1500,7 +1631,8 @@ describe("Ruta de cancelación de viajes", () => {
         expect(updateTripStatus).toHaveBeenCalledWith(
             trip,
             "cancelled",
-            transaction
+            transaction,
+            cancelDescription
         );
 
         // Comprobar que no se vuelven a consultar los datos del usuario
@@ -1513,7 +1645,8 @@ describe("Ruta de cancelación de viajes", () => {
 
         const response = await request(app)
             .post(url)
-            .set("Authorization", `Bearer ${createTestToken(carrierId)}`);
+            .set("Authorization", `Bearer ${createTestToken(carrierId)}`)
+            .send(validCancelBody);
 
         expect(response.status).toBe(200);
 
