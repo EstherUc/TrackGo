@@ -173,7 +173,12 @@ async function updateTrip(trip: Trip, data:UpdateTripData, transaction: Transact
 // ---------------------- CAMBIOS DE ESTADO DEL VIAJE -------------------- //
 
 //Actualiza el estado del viaje dentro de la misma transacción
-async function updateTripStatus(trip: Trip, status: TripStatus, transaction: Transaction){
+async function updateTripStatus(trip: Trip, status: TripStatus, transaction: Transaction, cancelDescription?: string){
+
+    //Guardar el motivo cuando se cancela el viaje
+    if(status === "cancelled" && cancelDescription !== undefined){
+        return await trip.update({status, cancel_description: cancelDescription}, {transaction});
+    }
     
     return await trip.update({status}, {transaction});
 }

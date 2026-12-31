@@ -20,7 +20,7 @@ import {
     completeTrip
 } from "../../src/services/trip.service.ts";
 
-import { myTripsValidator } from "../../src/validators/trip.validator.ts";
+import { myTripsValidator, cancelTripValidator } from "../../src/validators/trip.validator.ts";
 import { validateRequest } from "../../src/middlewares/validation.middleware.ts";
 import { errorHandler } from "../../src/middlewares/error.middleware.ts";
 
@@ -88,7 +88,12 @@ function createTestApp(user?: { id?: unknown }) {
     );
 
     // Ruta de prueba para cancelar un viaje
-    app.post("/test/trips/:id/cancel", cancelTripController);
+    app.post(
+        "/test/trips/:id/cancel",
+        cancelTripValidator,
+        validateRequest,
+        cancelTripController
+    );
 
     // Ruta de prueba para iniciar un viaje
     app.post("/test/trips/:id/start", startTripController);
@@ -1138,11 +1143,18 @@ describe("Controlador de cancelación de viajes", () => {
 
     const tripId = 100;
 
+    const cancelDescription = "Avería en el vehículo";
+
+    const validCancelBody = {
+        cancel_description: cancelDescription
+    };
+
     // Crear un viaje cancelado para simular la respuesta del servicio
     const cancelledTrip = Trip.build({
         ...createdTrip.get({ plain: true }),
         id: tripId,
-        status: "cancelled"
+        status: "cancelled",
+        cancel_description: cancelDescription
     });
 
     beforeEach(() => {
@@ -1160,7 +1172,8 @@ describe("Controlador de cancelación de viajes", () => {
         vi.mocked(cancelTrip).mockResolvedValue(cancelledTrip);
 
         const response = await request(app)
-            .post(`/test/trips/${tripId}/cancel`);
+            .post(`/test/trips/${tripId}/cancel`)
+            .send(validCancelBody);
 
         // Comprobar el código HTTP y el contenido de la respuesta
         expect(response.status).toBe(200);
@@ -1173,8 +1186,38 @@ describe("Controlador de cancelación de viajes", () => {
         expect(cancelTrip).toHaveBeenCalledTimes(1);
         expect(cancelTrip).toHaveBeenCalledWith(
             tripId,
-            carrierId
+            carrierId,
+            cancelDescription
         );
+    });
+
+    it("debe trasladar al servicio el motivo de cancelación validado y normalizado", async () => {
+
+        const app = createTestApp({ id: carrierId });
+
+        // Simular la cancelación correcta del viaje
+        vi.mocked(cancelTrip).mockResolvedValue(cancelledTrip);
+
+        const response = await request(app)
+            .post(`/test/trips/${tripId}/cancel`)
+            .send({
+                cancel_description: "   Avería en el vehículo   "
+            });
+
+        expect(response.status).toBe(200);
+
+        // Comprobar que se delega el motivo normalizado al servicio
+        expect(cancelTrip).toHaveBeenCalledTimes(1);
+
+        expect(cancelTrip).toHaveBeenCalledWith(
+            tripId,
+            carrierId,
+            cancelDescription
+        );
+
+        // Comprobar que la respuesta incluye el motivo
+        expect(response.body.data.cancel_description)
+            .toBe(cancelDescription);
     });
 
 
@@ -1185,7 +1228,8 @@ describe("Controlador de cancelación de viajes", () => {
         const app = createTestApp();
 
         const response = await request(app)
-            .post(`/test/trips/${tripId}/cancel`);
+            .post(`/test/trips/${tripId}/cancel`)
+            .send(validCancelBody);
 
         expect(response.status).toBe(401);
 
@@ -1211,7 +1255,8 @@ describe("Controlador de cancelación de viajes", () => {
             const app = createTestApp({ id: value });
 
             const response = await request(app)
-                .post(`/test/trips/${tripId}/cancel`);
+                .post(`/test/trips/${tripId}/cancel`)
+                .send(validCancelBody);
 
             expect(response.status).toBe(401);
 
@@ -1231,6 +1276,7 @@ describe("Controlador de cancelación de viajes", () => {
         const response = await request(app)
             .post(`/test/trips/${tripId}/cancel`)
             .send({
+                ...validCancelBody,
                 carrier_id: carrierId
             });
 
@@ -1250,6 +1296,7 @@ describe("Controlador de cancelación de viajes", () => {
         const response = await request(app)
             .post(`/test/trips/${tripId}/cancel`)
             .send({
+                ...validCancelBody,
                 id: 999,
                 carrier_id: 999,
                 status: "completed"
@@ -1262,7 +1309,8 @@ describe("Controlador de cancelación de viajes", () => {
 
         expect(cancelTrip).toHaveBeenCalledWith(
             tripId,
-            carrierId
+            carrierId,
+            cancelDescription
         );
     });
 
@@ -1293,7 +1341,8 @@ describe("Controlador de cancelación de viajes", () => {
             );
 
             const response = await request(app)
-                .post(`/test/trips/${tripId}/cancel`);
+                .post(`/test/trips/${tripId}/cancel`)
+                .send(validCancelBody);
 
             // Comprobar que se conserva el código y mensaje del error
             expect(response.status).toBe(status);
@@ -1324,7 +1373,8 @@ describe("Controlador de cancelación de viajes", () => {
             );
 
             const response = await request(app)
-                .post(`/test/trips/${tripId}/cancel`);
+                .post(`/test/trips/${tripId}/cancel`)
+                .send(validCancelBody);
 
             expect(response.status).toBe(500);
 
@@ -1451,7 +1501,9 @@ describe("Controlador de inicio de viajes", () => {
         const response = await request(app)
             .post(`/test/trips/${tripId}/start`)
             .send({
-                carrier_id: carrierId
+                id: 999,
+                carrier_id: 999,
+                status: "completed"
             });
 
         expect(response.status).toBe(401);

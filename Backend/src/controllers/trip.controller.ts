@@ -1,5 +1,12 @@
 import type { Request, RequestHandler } from "express";
-import type { CreateTripBody, MyTripsFilters, MyTripsQuery, UpdateTripBody } from "../types/trip.types.ts";
+import type {
+    CreateTripBody,
+    MyTripsFilters,
+    MyTripsQuery,
+    UpdateTripBody,
+    CancelTripBody
+} from "../types/trip.types.ts";
+
 import {
     publishTrip,
     getMyTrips,
@@ -126,22 +133,21 @@ const updateTripController: RequestHandler = async (req, res) => {
 
 // ---------------------- CANCELAR VIAJE -------------------- //
 
-//Cancelar un viaje del transportista
+// Cancelar un viaje del transportista
 const cancelTripController: RequestHandler = async (req, res) => {
 
     const carrierId = req.user?.id; // Obtener el id del transportista autenticado
 
-    //Comprobar que existe un id de usuario válido
-    if( typeof carrierId !== "number" || !Number.isInteger(carrierId) || carrierId <= 0){
-        throw new HttpError(401,"No autorizado");
+    // Comprobar que existe un identificador de usuario válido
+    if(typeof carrierId !== "number" || !Number.isInteger(carrierId) || carrierId <= 0){
+        throw new HttpError(401, "No autorizado");
     }
 
-    const tripId = Number(req.params.id); // Obtener el id del viaje (previamente validado)
-    const trip = await cancelTrip(tripId,carrierId); // Cancelar el viaje mediante el servicio
+    const tripId = Number(req.params.id); // Obtener el id del viaje previamente validado
+    const body = matchedData<CancelTripBody>(req, { locations: ["body"] }); // Recuperar los datos validados del body
+    const trip = await cancelTrip( tripId,  carrierId,  body.cancel_description); // Cancelar el viaje indicando el motivo
 
-    res.status(200).json({data: trip}); // Devolver el viaje cancelado
-
-
+    res.status(200).json({ data: trip }); // Devolver el viaje cancelado
 }
 
 

@@ -718,7 +718,6 @@ describe("Repositorio de viajes - Cambios de estado", () => {
     // ---------------------- ACTUALIZACIÓN DEL ESTADO -------------------- //
 
     it.each([
-        "cancelled",
         "in_transit",
         "completed"
     ] as const)(
@@ -740,22 +739,51 @@ describe("Repositorio de viajes - Cambios de estado", () => {
         }
     );
 
+    it("debe actualizar el estado y el motivo de cancelación utilizando la misma transacción", async () => {
 
-    it("debe devolver el viaje con el estado actualizado", async () => {
+        const cancelDescription = "Avería en el vehículo";
+
+        // Cancelar el viaje indicando el motivo
+        await updateTripStatus(
+            trip,
+            "cancelled",
+            transaction,
+            cancelDescription
+        );
+
+        // Comprobar que se realiza una única actualización
+        expect(updateMock).toHaveBeenCalledTimes(1);
+
+        // Comprobar que ambos campos se guardan en la misma transacción
+        expect(updateMock).toHaveBeenCalledWith(
+            {
+                status: "cancelled",
+                cancel_description: cancelDescription
+            },
+            { transaction }
+        );
+    });
+
+
+    it("debe devolver el viaje con el estado y el motivo de cancelación actualizados", async () => {
+
+        const cancelDescription = "Avería en el vehículo";
 
         // Simular el resultado devuelto por Sequelize
         const updatedTrip = {
             ...trip,
-            status: "cancelled"
+            status: "cancelled",
+            cancel_description: cancelDescription
         };
 
         updateMock.mockResolvedValue(updatedTrip);
 
-        // Actualizar el estado del viaje
+        // Actualizar el estado y el motivo del viaje
         const response = await updateTripStatus(
             trip,
             "cancelled",
-            transaction
+            transaction,
+            cancelDescription
         );
 
         // Comprobar que devuelve la instancia actualizada
@@ -765,18 +793,22 @@ describe("Repositorio de viajes - Cambios de estado", () => {
 
     // ---------------------- GESTIÓN DE ERRORES -------------------- //
 
-    it("debe propagar los errores producidos al actualizar el estado", async () => {
-
-        // Simular un error durante la actualización
+    it("debe propagar los errores producidos al actualizar el estado y el motivo de cancelación", async () => {
+        
         const error = new Error(
             "Error al actualizar el estado del viaje"
         );
-
+    
         updateMock.mockRejectedValue(error);
-
+    
         // Comprobar que el repositorio no oculta el error
         await expect(
-            updateTripStatus(trip, "cancelled", transaction)
+            updateTripStatus(
+                trip,
+                "cancelled",
+                transaction,
+                "Avería en el vehículo"
+            )
         ).rejects.toBe(error);
     });
 

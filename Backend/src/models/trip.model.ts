@@ -16,21 +16,22 @@ export type TripStatus = "published" | "in_transit" | "completed" | "cancelled";
 
 // Definir la clase Trip
 class Trip extends Model<InferAttributes<Trip>, InferCreationAttributes<Trip>>{
-    declare id: CreationOptional<number>;                //Es CreationOptional porque el id lo genera PostgreSQL
-    declare carrier_id: number;                         // ID del transportista que publica el viaje (FK users)
-    declare origin_id: number;                          // ID del municipio de origen (FK locations)
-    declare destination_id: number;                     // ID del municipio de destino (FK locations)
-    declare pickup_point: string;                      // Dirección o punto concreto de recogida de la mercancía
-    declare delivery_point: string;                    // Dirección o punto concreto de entrega de la mercancía
-    declare departure_at: Date;                        // Fecha y hora previstas de salida
-    declare arrival_at: Date;                          // Fecha y hora previstas de llegada
-    declare capacity_l: number;                        // Capacidad total ofrecida para mercancías en litros
-    declare capacity_g: number;                        // Capacidad total de peso ofrecida en gramos
-    declare price_per_m3_cents: number;                  // Tarifa por metro cúbico expresada en céntimos de euro
-    declare min_price_cents: number;                    // Precio mínimo por reserva expresado en céntimos de euro
-    declare status: CreationOptional<TripStatus>;       // Estado del viaje (publicado, en curso, finalizado o cancelado)
-    declare created_at: CreationOptional<Date>;         // Fecha y hora de creación del viaje (automática)
-    declare updated_at: CreationOptional<Date>;         // Fecha y hora de la última modificación (automática)
+    declare id: CreationOptional<number>;                           //Es CreationOptional porque el id lo genera PostgreSQL
+    declare carrier_id: number;                                    // ID del transportista que publica el viaje (FK users)
+    declare origin_id: number;                                     // ID del municipio de origen (FK locations)
+    declare destination_id: number;                                // ID del municipio de destino (FK locations)
+    declare pickup_point: string;                                 // Dirección o punto concreto de recogida de la mercancía
+    declare delivery_point: string;                               // Dirección o punto concreto de entrega de la mercancía
+    declare departure_at: Date;                                   // Fecha y hora previstas de salida
+    declare arrival_at: Date;                                     // Fecha y hora previstas de llegada
+    declare capacity_l: number;                                   // Capacidad total ofrecida para mercancías en litros
+    declare capacity_g: number;                                   // Capacidad total de peso ofrecida en gramos
+    declare price_per_m3_cents: number;                             // Tarifa por metro cúbico expresada en céntimos de euro
+    declare min_price_cents: number;                               // Precio mínimo por reserva expresado en céntimos de euro
+    declare status: CreationOptional<TripStatus>;                  // Estado del viaje (publicado, en curso, finalizado o cancelado)
+    declare cancel_description: CreationOptional<string | null>;    // Motivo de cancelación del viaje
+    declare created_at: CreationOptional<Date>;                     // Fecha y hora de creación del viaje (automática)
+    declare updated_at: CreationOptional<Date>;                     // Fecha y hora de la última modificación (automática)
 }
 
 
@@ -192,6 +193,20 @@ Trip.init(
             allowNull: false,
             defaultValue: "published"
         },
+        cancel_description: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+        defaultValue: null,
+        // Eliminar los espacios al principio y al final del motivo
+        set(value: string | null) {
+            this.setDataValue("cancel_description", value?.trim() ?? null);
+        },
+        validate: {
+            notEmpty: {
+                msg: "El motivo de la cancelación no puede estar vacío"
+            }
+        }
+    },
         created_at: {
             type: DataTypes.DATE,
             allowNull: false
