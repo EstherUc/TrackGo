@@ -99,3 +99,9 @@ export type UpdateTripConfirmation = {
 
 // Posibles resultados de la edición de un viaje. (Viaje actualizado y posibles avisos o mensaje, código e identificadores de las solicitudes afectadas)
 export type UpdateTripResult = { data: Trip; warnings: UpdateTripWarning[]; } | UpdateTripConfirmation;
+
+
+// ---------------------- CANCELACIÓN DE VIAJES -------------------- //
+
+// Datos necesarios para cancelar un viaje
+export type CancelTripBody = { cancel_description: string; }; // Motivo obligatorio de la cancelación
