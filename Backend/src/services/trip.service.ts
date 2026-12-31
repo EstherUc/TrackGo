@@ -519,25 +519,36 @@ async function getOwnedTripForUpdate(tripId: number, carrierId: number, transact
 
 // ---------------------- CANCELACIÓN DE VIAJES -------------------- //
 
-// Cancelar un viaje del transportista autenticad y verificado
-async function cancelTrip(tripId: number, carrierId: number) {
-    
-    //Iniciar transacción para cancelar el viaje y rechazar sus reservas
-    const result = await connection.transaction(async (transaction) =>{
-        
-        const trip = await getOwnedTripForUpdate(tripId,carrierId,transaction); // Recuperar y bloquear el viaje (comprobando que le pertenece)
+// Cancelar un viaje del transportista autenticado y verificado
+async function cancelTrip( tripId: number, carrierId: number, cancelDescription: string){
+
+    // Comprobar que el motivo de cancelación es un texto
+    if(typeof cancelDescription !== "string"){
+        throw new HttpError( 400, "El motivo de la cancelación debe ser un texto");
+    }
+
+    const description = cancelDescription.trim(); // Normalizar el motivo de cancelación
+
+    if(description.length === 0){
+        throw new HttpError( 400, "Debes introducir un motivo de la cancelación");
+    }
+
+    // Iniciar transacción para cancelar el viaje y rechazar sus reservas
+    const result = await connection.transaction(async (transaction) => {
+
+        const trip = await getOwnedTripForUpdate( tripId, carrierId,transaction );
 
         if(trip.status !== "published"){
-            throw new HttpError(409, "Solo se pueden cancelar viajes publicados");
+            throw new HttpError( 409, "Solo se pueden cancelar viajes publicados");
         }
 
-        await rejectBookingsByTripId(tripId, ["pending","confirmed"], transaction); //Rechazar las reservas pendientes y confirmadas del viaje
-        const cancelledTrip = await updateTripStatus(trip,"cancelled",transaction);
+        await rejectBookingsByTripId(tripId, ["pending", "confirmed"], transaction ); // Rechazar las reservas pendientes y confirmadas del viaje
+        const cancelledTrip = await updateTripStatus( trip, "cancelled", transaction, description); // Actualizar conjuntamente el estado y el motivo de cancelación
 
         return cancelledTrip;
     });
 
-    return result; //devolver el viaje una vez finalizada correctamente la transacción
+    return result; // Devolver el viaje una vez finalizada correctamente la transacción
 }
 
 
