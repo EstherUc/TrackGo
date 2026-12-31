@@ -1,6 +1,6 @@
 # TrackGo · Reglas de negocio de viajes (Trips)
 
-**Alcance:** MVP · **Actualización:** 30/12/2026
+**Alcance:** MVP · **Actualización:** 31/12/2026
 
 Referencia funcional para Trips y su coordinación con Bookings. Recoge las reglas definidas y el contrato de integración, sin dar por finalizadas las tareas de desarrollo.
 
@@ -56,7 +56,7 @@ El cliente conserva el historial de sus reservas y puede consultar los datos del
 |---|---|---|
 | Publicar | Transportista verificado; datos válidos y salida futura. | Ninguno. Estado inicial `published`. |
 | Editar | Transportista verificado; viaje propio, publicado y con salida futura. | Según los campos modificados (apartado 4). |
-| Cancelar | Transportista verificado; viaje propio todavía `published`, incluso después de la salida prevista. | `pending` y `confirmed` → `rejected`. |
+| Cancelar | Transportista verificado; viaje propio todavía `published`, incluso después de la salida prevista; motivo obligatorio. | `pending` y `confirmed` → `rejected`. |
 | Iniciar | Transportista verificado; viaje propio en `published`, antes o después de la salida prevista. | `pending` → `rejected`; `confirmed` → `in_transit`. |
 | Finalizar | Transportista verificado; viaje propio en `in_transit`, una vez entregadas todas las mercancías, antes o después de la llegada prevista. | `in_transit` → `delivered`. |
 
@@ -71,12 +71,25 @@ El cliente conserva el historial de sus reservas y puede consultar los datos del
 
 **Endpoint:** `POST /trips/:id/cancel`
 
-No requiere body. El transportista debe estar autenticado, verificado y ser propietario del viaje.
+El transportista debe estar autenticado, verificado y ser propietario del viaje. El body requiere el motivo de cancelación:
+
+```json
+{
+    "cancel_description": "Avería en el vehículo"
+}
+```
+
+| Campo | Regla |
+|---|---|
+| `cancel_description` | Texto libre obligatorio al cancelar; no admite valores nulos, otros tipos de dato, texto vacío ni texto formado únicamente por espacios. |
+| Normalización | Se eliminan los espacios iniciales y finales antes de guardar el motivo. |
+| Persistencia | Se almacena en `trips.cancel_description` (TEXT, admite NULL). Los viajes nuevos tienen valor `null`; los cancelados antes de incorporar el campo pueden conservarlo. |
+| Modificación | Solo se asigna al cancelar el viaje; no se puede modificar mediante la edición ordinaria ni mediante una segunda cancelación. |
 
 ```mermaid
 flowchart LR
-    A["Viaje publicado"] --> B["Cancelar"]
-    B --> C["Viaje cancelado"]
+    A["Viaje publicado"] --> B["Cancelar con motivo válido"]
+    B --> C["Viaje cancelado y motivo guardado"]
     B --> D["Reservas pendientes → rechazadas"]
     B --> E["Reservas confirmadas → rechazadas"]
     B --> F["Reservas rechazadas o canceladas → sin cambios"]
@@ -90,18 +103,23 @@ flowchart LR
 
 | Resultado | Código HTTP |
 |---|---:|
-| Cancelación correcta | 200 |
+| Cancelación correcta: `data` con el viaje en `cancelled` y su motivo | 200 |
 | Identificador inválido | 400 |
+| Motivo ausente, nulo o de tipo incorrecto | 400 |
+| Motivo vacío o formado únicamente por espacios | 400 |
 | Usuario no autenticado | 401 |
 | Rol, verificación o propiedad no permitidos | 403 |
 | Viaje inexistente | 404 |
 | Viaje en tránsito, completado o ya cancelado | 409 |
 
 - Se permite cancelar viajes publicados con o sin reservas, incluso después de la hora prevista de salida.
-- El viaje y sus reservas se actualizan dentro de la misma transacción; si falla alguna operación, se deshacen todos los cambios.
-- Los viajes cancelados se conservan en el historial.
+- El motivo del transportista pertenece al viaje: no se copia en `bookings.cancel_description` ni se sobrescriben los motivos de cancelación de los clientes.
+- Las reservas rechazadas o canceladas previamente no se modifican. Las fechas previstas de salida y llegada se conservan.
+- Se bloquea la fila del viaje y se guardan el estado, el motivo y el rechazo de las reservas pendientes y confirmadas dentro de la misma transacción. Si falla alguna operación, se deshacen todos los cambios.
+- Si se reciben dos cancelaciones simultáneas, solo una puede completarse. La otra devuelve HTTP 409 y no sobrescribe el motivo guardado.
+- Los viajes cancelados y sus motivos se conservan en el historial.
 
-**Frontend (recomendación):** mostrar un aviso de confirmación antes de cancelar, informando de que las reservas pendientes y confirmadas serán rechazadas. La API ejecuta la cancelación en una única petición.
+**Frontend:** solicitar el motivo obligatorio y mostrar un aviso de confirmación informando de que las reservas pendientes y confirmadas serán rechazadas. La API ejecuta la cancelación en una única petición.
 
 ### Inicio de viajes
 
@@ -183,6 +201,7 @@ flowchart LR
 | Aumentar capacidad de peso o volumen | Permitido; mantiene las reservas existentes. |
 | Reducir capacidad de peso o volumen | Nunca por debajo de lo comprometido. Las solicitudes pendientes se mantienen; se avisa de las afectadas. |
 | `price_per_m3_cents` y `min_price_cents` | Solo editables antes de recibir la primera solicitud de reserva. Desde entonces ambas tarifas quedan bloqueadas, aunque las solicitudes se rechacen o cancelen. |
+| `cancel_description` | No editable; se asigna únicamente mediante la cancelación del viaje. |
 
 ### Confirmación de cambios esenciales
 
