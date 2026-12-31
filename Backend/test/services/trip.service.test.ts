@@ -1920,6 +1920,7 @@ describe("Servicio de edición de viajes", () => {
 describe("Servicio de cancelación de viajes", () => {
 
     const tripId = 100;
+    const cancelDescription = "Avería en el vehículo";
 
     // Simular una transacción de Sequelize
     const transaction = {} as Transaction;
@@ -1964,13 +1965,14 @@ describe("Servicio de cancelación de viajes", () => {
         vi.mocked(rejectBookingsByTripId)
             .mockResolvedValue(2);
 
-        // Simular la devolución del viaje con el estado actualizado
+        // Simular la devolución del viaje con el estado y motivo actualizados
         vi.mocked(updateTripStatus)
-            .mockImplementation(async (currentTrip, status) => {
-
+            .mockImplementation(async (currentTrip, status, _transaction, description) => {
+            
                 return Trip.build({
                     ...currentTrip.get({ plain: true }),
-                    status
+                    status,
+                    cancel_description: description ?? null
                 });
             });
     });
@@ -1995,7 +1997,7 @@ describe("Servicio de cancelación de viajes", () => {
                 .mockResolvedValue(rejectedBookings);
 
             // Cancelar el viaje
-            const result = await cancelTrip(tripId, carrierId);
+            const result = await cancelTrip(tripId, carrierId, cancelDescription);
 
             // Comprobar el resultado de la cancelación
             expect(result.id).toBe(tripId);
@@ -2017,7 +2019,7 @@ describe("Servicio de cancelación de viajes", () => {
             expect(rejectBookingsByTripId).toHaveBeenCalledWith(
                 tripId,
                 ["pending", "confirmed"],
-                transaction
+                transaction,
             );
 
             // Comprobar que se actualiza el estado del viaje
@@ -2026,7 +2028,8 @@ describe("Servicio de cancelación de viajes", () => {
             expect(updateTripStatus).toHaveBeenCalledWith(
                 trip,
                 "cancelled",
-                transaction
+                transaction,
+                cancelDescription
             );
 
             // Comprobar que no se vuelve a consultar al usuario
@@ -2044,17 +2047,103 @@ describe("Servicio de cancelación de viajes", () => {
         );
 
         // Cancelar el viaje
-        const result = await cancelTrip(tripId, carrierId);
+        const result = await cancelTrip(tripId, carrierId, cancelDescription);
 
         // Comprobar que la fecha de salida no impide la cancelación
         expect(result.status).toBe("cancelled");
 
+        expect(result.cancel_description).toBe(cancelDescription);
+
         expect(updateTripStatus).toHaveBeenCalledWith(
             trip,
             "cancelled",
-            transaction
+            transaction,
+            cancelDescription
         );
     });
+
+    // ---------------------- MOTIVO DE CANCELACIÓN -------------------- //
+
+    it("debe normalizar el motivo antes de almacenarlo", async () => {
+
+        const result = await cancelTrip(
+            tripId,
+            carrierId,
+            "   Avería en el vehículo   "
+        );
+
+        // Comprobar que el motivo se devuelve normalizado
+        expect(result.cancel_description)
+            .toBe(cancelDescription);
+
+        // Comprobar que se almacena el motivo sin espacios en los extremos
+        expect(updateTripStatus).toHaveBeenCalledWith(
+            trip,
+            "cancelled",
+            transaction,
+            cancelDescription
+        );
+    });
+
+
+    it.each([
+        { value: undefined },
+        { value: null },
+        { value: 123 },
+        { value: true },
+        { value: [] },
+        { value: {} }
+    ])(
+        "debe rechazar un motivo que no sea un texto: $value",
+        async ({ value }) => {
+
+            await expect(
+                cancelTrip(
+                    tripId,
+                    carrierId,
+                    value as unknown as string
+                )
+            ).rejects.toMatchObject({
+                name: "HttpError",
+                status: 400,
+                message: "El motivo de la cancelación debe ser un texto"
+            });
+
+            // Comprobar que no se inicia ninguna transacción
+            expect(connection.transaction).not.toHaveBeenCalled();
+
+            // Comprobar que no se realizan consultas ni modificaciones
+            expect(findTripByIdForUpdate).not.toHaveBeenCalled();
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+            expect(updateTripStatus).not.toHaveBeenCalled();
+        }
+    );
+
+
+    it.each([
+        "",
+        "   ",
+        "\t\n"
+    ])(
+        "debe rechazar un motivo vacío o compuesto únicamente por espacios",
+        async (value) => {
+
+            await expect(
+                cancelTrip(tripId, carrierId, value)
+            ).rejects.toMatchObject({
+                name: "HttpError",
+                status: 400,
+                message: "Debes introducir un motivo de la cancelación"
+            });
+
+            // Comprobar que no se inicia ninguna transacción
+            expect(connection.transaction).not.toHaveBeenCalled();
+
+            expect(findTripByIdForUpdate).not.toHaveBeenCalled();
+            expect(rejectBookingsByTripId).not.toHaveBeenCalled();
+            expect(updateTripStatus).not.toHaveBeenCalled();
+        }
+    );
 
 
 
@@ -2067,7 +2156,7 @@ describe("Servicio de cancelación de viajes", () => {
             .mockResolvedValue(null);
 
         await expect(
-            cancelTrip(tripId, carrierId)
+            cancelTrip(tripId, carrierId, cancelDescription)
         ).rejects.toMatchObject({
             name: "HttpError",
             status: 404,
@@ -2086,7 +2175,7 @@ describe("Servicio de cancelación de viajes", () => {
         trip.carrier_id = 99;
 
         await expect(
-            cancelTrip(tripId, carrierId)
+            cancelTrip(tripId, carrierId, cancelDescription)
         ).rejects.toMatchObject({
             name: "HttpError",
             status: 403,
@@ -2114,7 +2203,7 @@ describe("Servicio de cancelación de viajes", () => {
             trip.status = status;
 
             await expect(
-                cancelTrip(tripId, carrierId)
+                cancelTrip(tripId, carrierId, cancelDescription)
             ).rejects.toMatchObject({
                 name: "HttpError",
                 status: 409,
@@ -2140,7 +2229,7 @@ describe("Servicio de cancelación de viajes", () => {
             .mockRejectedValue(error);
 
         await expect(
-            cancelTrip(tripId, carrierId)
+            cancelTrip(tripId, carrierId, cancelDescription)
         ).rejects.toBe(error);
 
         // Comprobar que no se continúa con la cancelación
@@ -2158,7 +2247,7 @@ describe("Servicio de cancelación de viajes", () => {
             .mockRejectedValue(error);
 
         await expect(
-            cancelTrip(tripId, carrierId)
+            cancelTrip(tripId, carrierId, cancelDescription)
         ).rejects.toBe(error);
 
         // Comprobar que no se intenta actualizar el viaje
@@ -2175,7 +2264,7 @@ describe("Servicio de cancelación de viajes", () => {
             .mockRejectedValue(error);
 
         await expect(
-            cancelTrip(tripId, carrierId)
+            cancelTrip(tripId, carrierId, cancelDescription)
         ).rejects.toBe(error);
 
         // Comprobar que el rechazo de reservas se había ejecutado
