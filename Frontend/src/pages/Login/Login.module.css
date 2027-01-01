@@ -1,0 +1,86 @@
+
+.container {
+    width: 100%;
+    min-height: 100vh;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    background-color: var(--color-background);
+}
+
+.form {
+    width: 100%;
+    max-width: 400px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+
+    padding: 35px;
+
+    background-color: var(--color-surface);
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(16, 30, 59, 0.1);
+
+    font-family: var(--font-family);
+}
+
+.form h1 {
+    text-align: center;
+    font-size: 26px;
+    color: var(--color-text);
+}
+
+.formGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.formGroup label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.formGroup input {
+    width: 100%;
+    padding: 12px;
+
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+
+    font-family: var(--font-family);
+    font-size: 14px;
+    color: var(--color-text);
+
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.formGroup input:focus {
+    border-color: var(--color-primary);
+}
+
+.form button {
+    padding: 12px;
+
+    border: none;
+    border-radius: 6px;
+
+    background-color: var(--color-primary);
+    color: var(--color-text-light);
+
+    font-family: var(--font-family);
+    font-size: 15px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.form button:hover {
+    background-color: var(--color-primary-hover);
+}
