@@ -105,3 +105,9 @@ export type UpdateTripResult = { data: Trip; warnings: UpdateTripWarning[]; } | 
 
 // Datos necesarios para cancelar un viaje
 export type CancelTripBody = { cancel_description: string; }; // Motivo obligatorio de la cancelación
+
+
+// ---------------------- CAMBIOS DE ESTADO -------------------- //
+
+// Datos permitidos para actualizar el estado de un viaje
+export type UpdateTripStatusData = { status: "cancelled"; cancel_description: string } | { status: "in_transit" | "completed"; cancel_description?: never };

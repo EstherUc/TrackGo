@@ -14,7 +14,8 @@ import type {
     UpdateTripData,
     UpdateTripWarning,
     UpdateTripResult,
-    UpdateTripConfirmation
+    UpdateTripConfirmation,
+    UpdateTripStatusData
 } from "../types/trip.types.ts";
 
 import {
@@ -467,11 +468,6 @@ async function updateTrip(tripId: number, body: UpdateTripBody, carrierId: numbe
 
 // ---------------------- GESTIÓN DEL ESTADO DE LOS VIAJES -------------------- //
 
-// Definir las transiciones permitidas y sus datos específicos
-type TripTransition =
-    | { status: "cancelled"; cancelDescription: string }
-    | { status: "in_transit" | "completed" };
-
 
 // Configuración de las transiciones de estado de los viajes
 const tripTransitions = {
@@ -502,7 +498,7 @@ const tripTransitions = {
 
 
 // Gestionar una transición de estado del viaje y sus reservas
-async function transitionTripStatus(tripId: number, carrierId: number, transition: TripTransition) {
+async function transitionTripStatus(tripId: number, carrierId: number, transition: UpdateTripStatusData) {
 
     const config = tripTransitions[transition.status]; // Recuperar la configuración de la transición solicitada
 
@@ -518,12 +514,7 @@ async function transitionTripStatus(tripId: number, carrierId: number, transitio
 
         await config.updateBookings(tripId, transaction); // Actualizar las reservas según la transición solicitada
 
-        // Guardar también el motivo cuando se cancela el viaje
-        if (transition.status === "cancelled") {
-            return await updateTripStatus( trip, transition.status, transaction, transition.cancelDescription);
-        }
-
-        return await updateTripStatus(trip, transition.status, transaction); // Actualizar el estado del viaje
+        return await updateTripStatus(trip, transition, transaction); // Actualizar el estado del viaje
     });
 }
 
@@ -545,7 +536,7 @@ async function cancelTrip(tripId: number, carrierId: number, cancelDescription: 
         throw new HttpError(400, "Debes introducir un motivo de la cancelación");
     }
 
-    return await transitionTripStatus(tripId, carrierId, { status: "cancelled", cancelDescription: description });
+    return await transitionTripStatus(tripId, carrierId, { status: "cancelled", cancel_description: description });
 }
 
 

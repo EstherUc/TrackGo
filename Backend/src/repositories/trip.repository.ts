@@ -1,6 +1,5 @@
 import { Trip, Location } from "../models/models.ts";
-import type { TripStatus } from "../models/trip.model.ts";
-import type { CreateTripData, MyTripsFilters, UpdateTripData } from "../types/trip.types.ts"; // para crear el viaje
+import type { CreateTripData, MyTripsFilters, UpdateTripData, UpdateTripStatusData } from "../types/trip.types.ts"; // para crear el viaje
 import type { InferAttributes, Transaction, WhereOptions, OrderItem } from "sequelize";
 import { Op } from "sequelize";
 
@@ -17,15 +16,13 @@ async function createTrip(data: CreateTripData, transaction?: Transaction){
 
 // ---------------------- CONSULTAR MIS VIAJES -------------------- //
 
-//CONSULTAR viajes de un transportista aplicando filtros, ordenación y paginación
-async function findMyTrips(carrierId: number, filters: MyTripsFilters){
+// Construir las condiciones de búsqueda de los viajes del transportista
+function buildMyTripsWhere( carrierId: number, filters: MyTripsFilters): WhereOptions<InferAttributes<Trip>> {
 
-    //Preparar condiciones de busquedas:
-
-    //Consultar SOLO los viajes que pertenecen al transportista
-    const conditions: WhereOptions<InferAttributes<Trip>>[] = [{carrier_id: carrierId}];
-
-    // ---------------------- FILTROS -------------------- //
+    // Consultar únicamente los viajes propios del transportista
+    const conditions: WhereOptions<InferAttributes<Trip>>[] = [
+        { carrier_id: carrierId }
+    ];
 
     //Filtrar por estado del viaje
     if(filters.status !== undefined){ 
@@ -66,58 +63,45 @@ async function findMyTrips(carrierId: number, filters: MyTripsFilters){
         });
     }
 
+    return { [Op.and]: conditions };
+}
 
-    // ---------------------- ORDENACIÓN -------------------- //
+
+// Preparar la ordenación de los viajes
+function buildMyTripsOrder(filters: MyTripsFilters): OrderItem[] {
 
     const direction = filters.sort_order === "asc" ? "ASC" : "DESC";
 
-    const order: OrderItem[] = [];
+    let orderBy: OrderItem;
 
-    // Ordenar alfabéticamente por municipio de origen
-    if (filters.sort_by === "origin") {
-        order.push([ 
-            { model: Location, as: "origin" }, 
-            "name", 
-            direction 
-        ]);
+    switch (filters.sort_by) {
 
-    // Ordenar alfabéticamente por municipio de destino
-    } else if (filters.sort_by === "destination") {
-        order.push([
-            { model: Location, as: "destination" },
-            "name",
-            direction
-        ]);
+        case "origin":
+            orderBy = [{ model: Location, as: "origin" }, "name", direction];
+            break;
 
-    // Ordenar por fecha de salida
-    } else {
+        case "destination":
+            orderBy = [{ model: Location, as: "destination" }, "name", direction];
+            break;
 
-        order.push([
-            "departure_at",
-            direction
-        ]);
+        default:
+            orderBy = ["departure_at", direction];
     }
 
+    // Añadir un criterio de desempate
+    return [orderBy, ["id", "DESC"]];
+}
 
-    order.push(["id","DESC"]); //Creiterio de desempate en la ordenación
+//CONSULTAR viajes de un transportista aplicando filtros, ordenación y paginación
+async function findMyTrips(carrierId: number, filters: MyTripsFilters) {
 
-
-    // ---------------------- PAGINACIÓN -------------------- //
-
-    // Calcular cuántos registros debemos omitir
     const offset = (filters.page - 1) * filters.limit;
-
-
-    // ---------------------- CONSULTA -------------------- //
 
     return await Trip.findAndCountAll({
 
-        // Aplicar todas las condiciones conjuntamente
-        where: {
-            [Op.and]: conditions
-        },
+        where: buildMyTripsWhere(carrierId, filters),
 
-        // Recuperar los datos de los municipios asociados
+        // Recuperar los municipios asociados
         include: [
             {
                 model: Location,
@@ -131,12 +115,11 @@ async function findMyTrips(carrierId: number, filters: MyTripsFilters){
             }
         ],
 
-        order,
+        order: buildMyTripsOrder(filters),
+
         limit: filters.limit,
         offset
     });
-
-
 }
 
 
@@ -160,15 +143,10 @@ async function updateTrip(trip: Trip, data:UpdateTripData, transaction: Transact
 
 // ---------------------- CAMBIOS DE ESTADO DEL VIAJE -------------------- //
 
-//Actualiza el estado del viaje dentro de la misma transacción
-async function updateTripStatus(trip: Trip, status: TripStatus, transaction: Transaction, cancelDescription?: string){
+// Actualizar el estado del viaje dentro de la misma transacción
+async function updateTripStatus( trip: Trip, data: UpdateTripStatusData, transaction: Transaction) {
 
-    //Guardar el motivo cuando se cancela el viaje
-    if(status === "cancelled" && cancelDescription !== undefined){
-        return await trip.update({status, cancel_description: cancelDescription}, {transaction});
-    }
-    
-    return await trip.update({status}, {transaction});
+    return await trip.update(data, { transaction });
 }
 
 
