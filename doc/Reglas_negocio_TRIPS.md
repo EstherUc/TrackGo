@@ -1,6 +1,6 @@
 # TrackGo · Reglas de negocio de viajes (Trips)
 
-**Alcance:** MVP · **Actualización:** 31/12/2026
+**Alcance:** MVP · **Actualización:** 01/01/2027
 
 Referencia funcional para Trips y su coordinación con Bookings. Recoge las reglas definidas y el contrato de integración, sin dar por finalizadas las tareas de desarrollo.
 
@@ -24,6 +24,29 @@ Referencia funcional para Trips y su coordinación con Bookings. Recoge las regl
 - Solo el transportista propietario puede modificar, cancelar, iniciar o finalizar sus viajes, respetando las reglas de cada operación.
 - El administrador conserva sus permisos de administración; no realiza operaciones en nombre de clientes o transportistas.
 - La identidad y los permisos se comprueban en el backend, nunca a partir de identificadores de usuario enviados por el cliente.
+
+### Autenticación y permisos de las rutas de Trips
+
+| Endpoint | `isAuthenticated` | `authorizeRole("carrier")` | `requireVerification` |
+|---|:---:|:---:|:---:|
+| `POST /trips` | Sí | Sí | Sí |
+| `GET /trips/my-trips` | Sí | Sí | No |
+| `PATCH /trips/:id` | Sí | Sí | Sí |
+| `POST /trips/:id/cancel` | Sí | Sí | Sí |
+| `POST /trips/:id/start` | Sí | Sí | Sí |
+| `POST /trips/:id/complete` | Sí | Sí | Sí |
+
+**Flujo:** autenticación → rol → verificación (si procede) → validación de datos → controlador → servicio.
+
+- La autenticación recupera los datos del usuario y los guarda en `req.user`. Los middlewares de rol y verificación reutilizan esos datos.
+- Los controladores obtienen el identificador del transportista desde `req.user`; los servicios comprueban la propiedad del viaje y las reglas de negocio.
+
+| Situación | HTTP | Mensaje |
+|---|:---:|---|
+| Sin autenticación | 401 | No estás autenticado |
+| Rol no permitido | 403 | No tienes permisos para acceder a este recurso |
+| Cuenta no verificada en una operación que lo exige | 403 | Tu cuenta todavía no está verificada |
+| Viaje de otro transportista | 403 | Solo puedes editar tus propios viajes (edición) / Solo puedes gestionar tus propios viajes (cambio de estado) |
 
 ## 2. Visibilidad y ciclo de vida
 
@@ -308,6 +331,8 @@ Las funciones internas de Bookings reciben `tripId` y la transacción obligatori
 | Finalizar | `completeTripBookings(tripId, transaction)` | Número de reservas actualizadas. |
 
 Los métodos de edición, cancelación, inicio y finalización ya están integrados en Trips. Las actualizaciones automáticas no deben aplicar las restricciones temporales de los endpoints de reservas individuales.
+
+La cancelación, el inicio y la finalización comparten la lógica de transición de estado: recuperación y bloqueo del viaje, comprobación de propiedad y estado permitido, actualización de reservas y actualización del viaje. Se conservan las reglas específicas de cada operación y la atomicidad de la transacción.
 
 Documentos complementarios: [Reglas de negocio de Bookings](Reglas_negocio_BOOKINGS.md) y [Contrato de integración de Bookings para Trips](Reglas_negocio_Bookings_para_Trips.md).
 

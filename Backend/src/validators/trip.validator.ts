@@ -13,109 +13,150 @@ const tripDateTimePattern =
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 
+// ---------------------- VALIDACIONES COMUNES -------------------- //
+
+// Validar un campo numérico entero del body
+function validateBodyInteger(field: string, numberMessage: string, integerMessage: string, min = 1): ValidationChain {
+
+    return body(field)
+        .custom((value: unknown) => typeof value === "number") //nos aseguramos que recibimos un número (validación propia)
+        .withMessage(numberMessage)
+        .bail()  // Detiene las siguientes comprobaciones si ya se ha producido un error
+        .isInt({ min, max: maxPostgresInteger }) // Comprueba que el número sea un entero dentro del rango indicado
+        .withMessage(integerMessage); //Establece el mensaje que se guardará si falla la comprobación anterior
+}
+
+
+// Validar y normalizar un texto obligatorio
+function validateRequiredText(field: string, typeMessage: string, emptyMessage: string): ValidationChain {
+
+    return body(field)
+        .isString() // Comprueba que recibimos una cadena de texto
+        .withMessage(typeMessage)
+        .bail()
+        .trim()
+        .notEmpty()
+        .withMessage(emptyMessage);
+}
+
+
+// Validar el formato de una fecha y hora con zona horaria
+function validateTripDateTime( validation: ValidationChain, label: string): ValidationChain {
+
+    return validation
+        .isString()
+        .withMessage(`${label} debe ser un texto`)
+        .bail()
+        .matches(tripDateTimePattern)   // Comprueba que cumple la estructura de fecha y hora que hemos definido
+        .withMessage(`${label} debe incluir fecha, hora y zona horaria`)
+        .bail()
+        .isISO8601({ strict: true, strictSeparator: true }) // Comprueba que es una fecha válida en formato ISO 8601, strict: true rechaza fechas inexistentes (como el 30 de febrero) y strictSeparator: true exige la T como separación entre fecha y hora
+        .withMessage(`${label} no es válida`);
+}
+
+
+// Validar y convertir un parámetro numérico de consulta
+function validateQueryInteger( field: string, typeMessage: string, integerMessage: string, max = maxPostgresInteger): ValidationChain {
+
+    return query(field)
+        .optional()
+        .isString()
+        .withMessage(typeMessage)
+        .bail()
+        .isInt({ min: 1, max })
+        .withMessage(integerMessage)
+        .bail()
+        .toInt();
+}
+
+
+// Validar una opción entre los valores permitidos
+function validateQueryOption( field: string, options: string[], typeMessage: string, optionMessage: string): ValidationChain {
+
+    return query(field)
+        .optional()
+        .isString()
+        .withMessage(typeMessage)
+        .bail()
+        .isIn(options)
+        .withMessage(optionMessage);
+}
+
+
+// Validar y convertir una fecha recibida en la query
+function validateQueryDateTime( field: string, label: string): ValidationChain {
+
+    return validateTripDateTime(query(field).optional(), label)
+        .bail()
+        .customSanitizer((value: string) => new Date(value));
+}
+
+
+
+// ---------------------- PUBLICACIÓN DE VIAJES -------------------- //
 
 // Generar las validaciones de los campos de un viaje
 function createTripBodyValidations(): ValidationChain[] {
 
     return [
 
-        // Validar el identificador del municipio de origen
-        body("origin_id")
-            .custom((value: unknown) => typeof value === "number") //nuestra propia validación: nos aseguramos que recibimos un número
-            .withMessage("El identificador del municipio de origen debe ser un número")
-            .bail()   // Detiene las siguientes comprobaciones si ya se ha producido un error
-            .isInt({ min: 1, max: maxPostgresInteger })  // Comprueba que el número sea un entero dentro del rango indicado
-            .withMessage("El identificador del municipio de origen debe ser un entero positivo válido"),  //Establece el mensaje que se guardará si falla la comprobación anterior
+        // Municipios
+        validateBodyInteger(
+            "origin_id",
+            "El identificador del municipio de origen debe ser un número",
+            "El identificador del municipio de origen debe ser un entero positivo válido"
+        ),
 
+        validateBodyInteger(
+            "destination_id",
+            "El identificador del municipio de destino debe ser un número",
+            "El identificador del municipio de destino debe ser un entero positivo válido"
+        ),
 
-        // Validar el identificador del municipio de destino
-        body("destination_id")
-            .custom((value: unknown) => typeof value === "number")
-            .withMessage("El identificador del municipio de destino debe ser un número")
-            .bail()
-            .isInt({ min: 1, max: maxPostgresInteger })
-            .withMessage("El identificador del municipio de destino debe ser un entero positivo válido"),
+        // Puntos de recogida y entrega
+        validateRequiredText(
+            "pickup_point",
+            "El punto de recogida debe ser un texto",
+            "El punto de recogida es obligatorio"
+        ),
 
+        validateRequiredText(
+            "delivery_point",
+            "El punto de entrega debe ser un texto",
+            "El punto de entrega es obligatorio"
+        ),
 
-        // Validar el punto de recogida de la mercancía
-        body("pickup_point")
-            .isString()
-            .withMessage("El punto de recogida debe ser un texto")
-            .bail()
-            .trim()
-            .notEmpty()
-            .withMessage("El punto de recogida es obligatorio"),
+        // Capacidades
+        validateBodyInteger(
+            "capacity_l",
+            "La capacidad en litros debe ser un número",
+            "La capacidad en litros debe ser un entero positivo válido"
+        ),
 
+        validateBodyInteger(
+            "capacity_g",
+            "La capacidad en gramos debe ser un número",
+            "La capacidad en gramos debe ser un entero positivo válido"
+        ),
 
-        // Validar el punto de entrega de la mercancía
-        body("delivery_point")
-            .isString()
-            .withMessage("El punto de entrega debe ser un texto")
-            .bail()
-            .trim()
-            .notEmpty()
-            .withMessage("El punto de entrega es obligatorio"),
+        // Precios
+        validateBodyInteger(
+            "price_per_m3_cents",
+            "El precio por metro cúbico debe ser un número",
+            "El precio por metro cúbico debe expresarse en céntimos enteros y ser mayor que 0"
+        ),
 
+        validateBodyInteger(
+            "min_price_cents",
+            "El precio mínimo debe ser un número",
+            "El precio mínimo debe expresarse en céntimos enteros y no puede ser negativo",
+            0
+        ),
 
-        // Validar la capacidad disponible en litros
-        body("capacity_l")
-            .custom((value: unknown) => typeof value === "number")
-            .withMessage("La capacidad en litros debe ser un número")
-            .bail()
-            .isInt({ min: 1, max: maxPostgresInteger })
-            .withMessage("La capacidad en litros debe ser un entero positivo válido"),
+        // Fechas
+        validateTripDateTime(body("departure_at"), "La fecha de salida"),
 
-
-        // Validar la capacidad disponible en gramos
-        body("capacity_g")
-            .custom((value: unknown) => typeof value === "number")
-            .withMessage("La capacidad en gramos debe ser un número")
-            .bail()
-            .isInt({ min: 1, max: maxPostgresInteger })
-            .withMessage("La capacidad en gramos debe ser un entero positivo válido"),
-
-
-        // Validar el precio por metro cúbico expresado en céntimos
-        body("price_per_m3_cents")
-            .custom((value: unknown) => typeof value === "number")
-            .withMessage("El precio por metro cúbico debe ser un número")
-            .bail()
-            .isInt({ min: 1, max: maxPostgresInteger })
-            .withMessage("El precio por metro cúbico debe expresarse en céntimos enteros y ser mayor que 0"),
-
-
-        // Validar el precio mínimo por reserva expresado en céntimos
-        body("min_price_cents")
-            .custom((value: unknown) => typeof value === "number")
-            .withMessage("El precio mínimo debe ser un número")
-            .bail()
-            .isInt({ min: 0, max: maxPostgresInteger })
-            .withMessage("El precio mínimo debe expresarse en céntimos enteros y no puede ser negativo"),
-
-
-        // Validar el formato de la fecha y hora de salida
-        body("departure_at")
-            .isString()  // Comprueba que recibimos una cadena de texto
-            .withMessage("La fecha de salida debe ser un texto")
-            .bail()
-            .matches(tripDateTimePattern)  // Comprueba que cumple la estructura de fecha y hora que hemos definido
-            .withMessage("La fecha de salida debe incluir fecha, hora y zona horaria")
-            .bail()
-            .isISO8601({ strict: true, strictSeparator: true }) // Comprueba que es una fecha válida en formato ISO 8601, strict: true rechaza fechas inexistentes (como el 30 de febrero) y strictSeparator: true exige la T como separación entre fecha y hora
-            .withMessage("La fecha de salida no es válida"),
-
-
-        // Validar el formato de la fecha y hora de llegada
-        body("arrival_at")
-            .isString()                                                                 
-            .withMessage("La fecha de llegada debe ser un texto")
-            .bail()
-            .matches(tripDateTimePattern)                                               
-            .withMessage("La fecha de llegada debe incluir fecha, hora y zona horaria")
-            .bail()
-            .isISO8601({ strict: true, strictSeparator: true }) 
-            .withMessage("La fecha de llegada no es válida"),
-
+        validateTripDateTime(body("arrival_at"), "La fecha de llegada")
     ];
 }
 
@@ -127,113 +168,73 @@ const publishTripValidator: ValidationChain[] =
 
 // ---------------------- CONSULTA DE MIS VIAJES -------------------- //
 
-// Validaciones de los parámetros de consulta de los viajes del transportista
+// Validar y preparar los parámetros de consulta
 const myTripsValidator: ValidationChain[] = [
 
-    // Validar el estado del viaje
-    query("status")
-        .optional()
-        .isString()
-        .withMessage("El estado del viaje debe ser un texto")
+    // Estado
+    validateQueryOption(
+        "status",
+        ["published", "in_transit", "completed", "cancelled"],
+        "El estado del viaje debe ser un texto",
+        "El estado del viaje no es válido"
+    ),
+
+    // Municipios
+    validateQueryInteger(
+        "origin_id",
+        "El identificador del municipio de origen no es válido",
+        "El identificador del municipio de origen debe ser un entero positivo válido"
+    ),
+
+    validateQueryInteger(
+        "destination_id",
+        "El identificador del municipio de destino no es válido",
+        "El identificador del municipio de destino debe ser un entero positivo válido"
+    ),
+
+    // Fechas
+    validateQueryDateTime("departure_from", "La fecha inicial"),
+
+    validateQueryDateTime("departure_to", "La fecha final"),
+
+    // Viajes futuros
+    validateQueryOption(
+        "upcoming",
+        ["true", "false"],
+        "El filtro de viajes futuros no es válido",
+        "El filtro de viajes futuros debe ser true o false"
+    )
         .bail()
-        .isIn(["published", "in_transit", "completed", "cancelled"])
-        .withMessage("El estado del viaje no es válido"),
+        .customSanitizer((value: string) => value === "true"),
 
+    // Paginación
+    validateQueryInteger(
+        "page",
+        "El número de página no es válido",
+        "El número de página debe ser un entero positivo válido"
+    ),
 
-    // Validar el identificador del municipio de origen
-    query("origin_id")
-        .optional()
-        .isString()
-        .withMessage("El identificador del municipio de origen no es válido")
-        .bail()
-        .isInt({ min: 1, max: maxPostgresInteger })
-        .withMessage("El identificador del municipio de origen debe ser un entero positivo válido"),
+    validateQueryInteger(
+        "limit",
+        "El límite de resultados no es válido",
+        "El límite de resultados debe ser un entero entre 1 y 100",
+        100
+    ),
 
+    // Ordenación
+    validateQueryOption(
+        "sort_by",
+        ["departure_at", "origin", "destination"],
+        "El campo de ordenación debe ser un texto",
+        "Solo se puede ordenar por fecha de salida, origen o destino"
+    ),
 
-    // Validar el identificador del municipio de destino
-    query("destination_id")
-        .optional()
-        .isString()
-        .withMessage("El identificador del municipio de destino no es válido")
-        .bail()
-        .isInt({ min: 1, max: maxPostgresInteger })
-        .withMessage("El identificador del municipio de destino debe ser un entero positivo válido"),
-
-
-    // Validar la fecha mínima de salida
-    query("departure_from")
-        .optional()
-        .isString()
-        .withMessage("La fecha inicial debe ser un texto")
-        .bail()
-        .matches(tripDateTimePattern)
-        .withMessage("La fecha inicial debe incluir fecha, hora y zona horaria")
-        .bail()
-        .isISO8601({ strict: true, strictSeparator: true })
-        .withMessage("La fecha inicial no es válida"),
-
-
-    // Validar la fecha máxima de salida
-    query("departure_to")
-        .optional()
-        .isString()
-        .withMessage("La fecha final debe ser un texto")
-        .bail()
-        .matches(tripDateTimePattern)
-        .withMessage("La fecha final debe incluir fecha, hora y zona horaria")
-        .bail()
-        .isISO8601({ strict: true, strictSeparator: true })
-        .withMessage("La fecha final no es válida"),
-
-
-    // Validar el filtro de viajes futuros
-    query("upcoming")
-        .optional()
-        .isString()
-        .withMessage("El filtro de viajes futuros no es válido")
-        .bail()
-        .isIn(["true", "false"])
-        .withMessage("El filtro de viajes futuros debe ser true o false"),
-
-
-    // Validar el número de página
-    query("page")
-        .optional()
-        .isString()
-        .withMessage("El número de página no es válido")
-        .bail()
-        .isInt({ min: 1, max: maxPostgresInteger })
-        .withMessage("El número de página debe ser un entero positivo válido"),
-
-
-    // Validar el número de resultados por página
-    query("limit")
-        .optional()
-        .isString()
-        .withMessage("El límite de resultados no es válido")
-        .bail()
-        .isInt({ min: 1, max: 100 })
-        .withMessage("El límite de resultados debe ser un entero entre 1 y 100"),
-
-
-    // Validar el campo por el que ordenar los viajes
-    query("sort_by")
-        .optional()
-        .isString()
-        .withMessage("El campo de ordenación debe ser un texto")
-        .bail()
-        .isIn(["departure_at", "origin", "destination"])
-        .withMessage("Solo se puede ordenar por fecha de salida, origen o destino"),
-
-
-    // Validar la dirección de ordenación
-    query("sort_order")
-        .optional()
-        .isString()
-        .withMessage("La dirección de ordenación debe ser un texto")
-        .bail()
-        .isIn(["asc", "desc"])
-        .withMessage("La dirección de ordenación debe ser asc o desc")
+    validateQueryOption(
+        "sort_order",
+        ["asc", "desc"],
+        "La dirección de ordenación debe ser un texto",
+        "La dirección de ordenación debe ser asc o desc"
+    )
 
 ];
 
@@ -278,11 +279,6 @@ const updateTripValidator: ValidationChain[] = [
             }
             
             const fields = Object.keys(value); // Obtener los nombres de los campos recibidos
-
-            // Impedir que se realice una petición sin datos
-            if (fields.length === 0) {
-                throw new Error( "Debes indicar al menos un campo para modificar" );
-            }
 
             // Comprobar que todos los campos son editables o corresponden a la confirmación del rechazo
             if ( fields.some(field => !editableTripFields.includes(field) && field !== "confirm_pending_rejection_ids") ) {
@@ -329,14 +325,11 @@ const updateTripValidator: ValidationChain[] = [
 // Validar los datos recibidos para cancelar un viaje
 const cancelTripValidator: ValidationChain[] = [
 
-    // Validar el motivo obligatorio de la cancelación
-    body("cancel_description")
-        .isString()
-        .withMessage("El motivo de la cancelación debe ser un texto")
-        .bail()
-        .trim()
-        .notEmpty()
-        .withMessage("Debes introducir un motivo de la cancelación")
+    validateRequiredText(
+        "cancel_description",
+        "El motivo de la cancelación debe ser un texto",
+        "Debes introducir un motivo de la cancelación"
+    )
 ];
 
 

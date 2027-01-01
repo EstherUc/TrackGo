@@ -1,6 +1,5 @@
 import {
     createTrip,
-    findTripPublisherById,
     findMyTrips,
     findTripByIdForUpdate,
     updateTrip as updateTripInRepository,
@@ -14,7 +13,9 @@ import type {
     UpdateTripBody,
     UpdateTripData,
     UpdateTripWarning,
-    UpdateTripResult
+    UpdateTripResult,
+    UpdateTripConfirmation,
+    UpdateTripStatusData
 } from "../types/trip.types.ts";
 
 import {
@@ -32,36 +33,6 @@ import type { Trip } from "../models/models.ts";
 import { HttpError } from "../utils/HttpError.ts";
 import connection from "../config/db.ts";
 
-
-
-// ---------------------- PERMISOS DE PUBLICACIÓN -------------------- //
-
-
-// ---------------------- PERMISOS DEL TRANSPORTISTA -------------------- //
-
-// Comprobar que el usuario es un transportista verificado
-async function checkVerifiedCarrier( userId: number, action: "publicar" | "editar", transaction?: Transaction) {
-
-    const user = await findTripPublisherById(userId, transaction); // Recuperar los datos del usuario
-
-    // Comprobar que el usuario existe
-    if (!user) {
-        throw new HttpError(401, "El usuario no existe");
-    }
-
-    // Comprobar que el usuario es transportista
-    if (user.role !== "carrier") {
-        throw new HttpError( 403, `Solo los transportistas pueden ${action} viajes`);
-    }
-
-    // Comprobar que el transportista está verificado
-    if (user.verification_status !== "verified") {
-        throw new HttpError( 403, `El transportista debe estar verificado para ${action} viajes`);
-    }
-
-    
-    return user.id; // Devolver el id del transportista autorizado
-}
 
 
 // ---------------------- VALIDACIÓN DE FECHAS -------------------- //
@@ -89,10 +60,8 @@ function checkTripDates(departureAt: Date, arrivalAt: Date) {
 
 // ---------------------- PUBLICAR VIAJE -------------------- //
 
-// Publicar un viaje aplicando las reglas de negocio
-async function publishTrip(body: CreateTripBody, userId: number, transaction?: Transaction) {
-    
-    const carrierId = await checkVerifiedCarrier(userId, "publicar", transaction); // comprobar permisos y obtener id transportista autorizado
+// Publicar un viaje del transportista autenticado y verificado
+async function publishTrip(body: CreateTripBody, carrierId: number, transaction?: Transaction) {
 
     //convertir las fechas recibidas del body en obj Date
     const departureAt = new Date(body.departure_at);
@@ -123,17 +92,7 @@ async function publishTrip(body: CreateTripBody, userId: number, transaction?: T
 // ---------------------- CONSULTAR MIS VIAJES -------------------- //
 
 //Consultar los viajes propios de un transportista
-async function getMyTrips(userId: number, filters: Partial<MyTripsFilters> = {}){
-    
-    const user = await findTripPublisherById(userId); // Recuperar los datos del usuario
-
-    if(!user){
-        throw new HttpError(401, "El usuario no existe");
-    }
-
-    if(user.role !== "carrier"){
-        throw new HttpError(403, "Solo los transportistas pueden consultar sus propios viajes");
-    }
+async function getMyTrips(carrierId: number, filters: Partial<MyTripsFilters> = {}) {
 
     // ---------------------- REGLAS DE LOS FILTROS -------------------- //
 
@@ -171,7 +130,7 @@ async function getMyTrips(userId: number, filters: Partial<MyTripsFilters> = {})
      // ---------------------- CONSULTAR VIAJES -------------------- //
 
     //Obtener los viajes de la página solicitada y el total de resultados
-    const { rows, count } = await findMyTrips(user.id, queryFilters);
+    const { rows, count } = await findMyTrips(carrierId, queryFilters);
 
 
     // ---------------------- RESPUESTA PAGINADA -------------------- //
@@ -189,55 +148,65 @@ async function getMyTrips(userId: number, filters: Partial<MyTripsFilters> = {})
 
 }
 
-
-
-// ---------------------- EDICIÓN DE VIAJES -------------------- //
-
-// Recuperar y bloquear un viaje comprobando que puede editarse
-async function getEditableTrip(tripId: number, userId: number, transaction: Transaction) {
-
+//Recuperar y bloquear un viaje comprobando que pertenece al transportista
+async function getOwnedTripForUpdate(tripId: number, carrierId: number, transaction: Transaction, ownershipErrorMessage = "Solo puedes gestionar tus propios viajes") {
     
-    const carrierId = await checkVerifiedCarrier(userId, "editar", transaction); // Comprobar los permisos del transportista   
-    const trip = await findTripByIdForUpdate(tripId, transaction ); // Recuperar el viaje y bloquear su fila
+    const trip = await findTripByIdForUpdate(tripId, transaction); //Recuperar el viaje y bloquear su fila durante la transacción
 
-    // Comprobar que el viaje existe
-    if (!trip) {
+    if(!trip){
         throw new HttpError(404, "El viaje no existe");
     }
 
-    // Comprobar que pertenece al transportista autenticado
-    if (trip.carrier_id !== carrierId) {
-        throw new HttpError( 403, "Solo puedes editar tus propios viajes");
-    }
-
-    // Comprobar que el viaje está publicado
-    if (trip.status !== "published") {
-        throw new HttpError( 409, "Solo se pueden editar viajes publicados");
-    }
-
-    // Comprobar que todavía no ha llegado la fecha de salida
-    if (trip.departure_at.getTime() <= Date.now()) {
-        throw new HttpError( 409, "No se puede editar un viaje cuya fecha de salida ya ha llegado");
+    if(trip.carrier_id !== carrierId){
+        throw new HttpError(403, ownershipErrorMessage);
     }
 
     return trip;
 }
 
 
-// Preparar únicamente los campos que realmente se han modificado
+// ---------------------- EDICIÓN DE VIAJES -------------------- //
+
+// Recuperar y comprobar que el viaje puede editarse
+async function getEditableTrip(tripId: number, carrierId: number, transaction: Transaction) {
+
+    const trip = await getOwnedTripForUpdate(tripId, carrierId, transaction, "Solo puedes editar tus propios viajes");
+
+    if (trip.status !== "published") {
+        throw new HttpError(409, "Solo se pueden editar viajes publicados");
+    }
+
+    if (trip.departure_at.getTime() <= Date.now()) {
+        throw new HttpError(409, "No se puede editar un viaje cuya fecha de salida ya ha llegado");
+    }
+
+    return trip;
+}
+
+
+// Preparar solo los campos que realmente se han modificado
 function prepareTripUpdate(trip: Trip, body: UpdateTripBody): UpdateTripData {
 
     const data: UpdateTripData = {};
 
+    // ---------------------- CAMPOS NUMÉRICOS -------------------- //
 
-    // ---------------------- MUNICIPIOS -------------------- //
+    const numericFields = [
+        "origin_id",
+        "destination_id",
+        "capacity_l",
+        "capacity_g",
+        "price_per_m3_cents",
+        "min_price_cents"
+    ] as const; // as const permite que TypeScript reconozca que numericField solo puede contener uno de los nombres concretos incluidos en el array
 
-    if ( body.origin_id !== undefined && body.origin_id !== trip.origin_id ) {
-        data.origin_id = body.origin_id;
-    }
+    for (const field of numericFields) {
 
-    if ( body.destination_id !== undefined && body.destination_id !== trip.destination_id) {
-        data.destination_id = body.destination_id;
+        const value = body[field];
+
+        if (value !== undefined && value !== trip[field]) {
+            data[field] = value;
+        }
     }
 
     // Comprobar los municipios resultantes de la edición
@@ -245,20 +214,29 @@ function prepareTripUpdate(trip: Trip, body: UpdateTripBody): UpdateTripData {
     const destinationId = data.destination_id ?? trip.destination_id;
 
     if (originId === destinationId) {
-        throw new HttpError( 400, "El origen y el destino deben ser diferentes");
+        throw new HttpError(400, "El origen y el destino deben ser diferentes");
     }
-
 
     // ---------------------- PUNTOS DE RECOGIDA Y ENTREGA -------------------- //
 
-    if ( body.pickup_point !== undefined && body.pickup_point.trim() !== trip.pickup_point) {
-        data.pickup_point = body.pickup_point.trim();
-    }
+    const textFields = [
+        "pickup_point",
+        "delivery_point"
+    ] as const;  // as const permite que TypeScript reconozca que textField solo puede contener uno de los nombres concretos incluidos en el array
 
-    if ( body.delivery_point !== undefined && body.delivery_point.trim() !== trip.delivery_point) {
-        data.delivery_point = body.delivery_point.trim();
-    }
+    for (const field of textFields) {
 
+        const value = body[field];
+
+        if (value !== undefined) {
+
+            const normalizedValue = value.trim();
+
+            if (normalizedValue !== trip[field]) {
+                data[field] = normalizedValue;
+            }
+        }
+    }
 
     // ---------------------- FECHAS -------------------- //
 
@@ -271,40 +249,16 @@ function prepareTripUpdate(trip: Trip, body: UpdateTripBody): UpdateTripData {
         ? new Date(body.arrival_at)
         : trip.arrival_at;
 
-    checkTripDates(departureAt, arrivalAt); // Comprobar las fechas resultantes de la edición
+    checkTripDates(departureAt, arrivalAt);
 
-    // Comprobar si realmente ha cambiado la fecha de salida
+    // Incorporar únicamente las fechas modificadas
     if (departureAt.getTime() !== trip.departure_at.getTime()) {
         data.departure_at = departureAt;
     }
 
-    // Comprobar si realmente ha cambiado la fecha de llegada
     if (arrivalAt.getTime() !== trip.arrival_at.getTime()) {
         data.arrival_at = arrivalAt;
     }
-
-
-    // ---------------------- CAPACIDAD -------------------- //
-
-    if ( body.capacity_l !== undefined && body.capacity_l !== trip.capacity_l) {
-        data.capacity_l = body.capacity_l;
-    }
-
-    if ( body.capacity_g !== undefined && body.capacity_g !== trip.capacity_g) {
-        data.capacity_g = body.capacity_g;
-    }
-
-
-    // ---------------------- PRECIOS -------------------- //
-
-    if ( body.price_per_m3_cents !== undefined &&  body.price_per_m3_cents !== trip.price_per_m3_cents) {
-        data.price_per_m3_cents = body.price_per_m3_cents;
-    }
-
-    if ( body.min_price_cents !== undefined && body.min_price_cents !== trip.min_price_cents) {
-        data.min_price_cents = body.min_price_cents;
-    }
-
 
     return data;
 }
@@ -312,186 +266,195 @@ function prepareTripUpdate(trip: Trip, body: UpdateTripBody): UpdateTripData {
 
 // ---------------------- CLASIFICACIÓN DE CAMBIOS -------------------- //
 
-// Comprobar si se modifican las fechas/hora o los puntos del viaje
-function hasEssentialChanges(data: UpdateTripData): boolean {
+// Clasificar los cambios realizados durante la edición
+function classifyTripChanges(trip: Trip, data: UpdateTripData) {
 
-    return (
-        data.pickup_point !== undefined ||
-        data.delivery_point !== undefined ||
-        data.departure_at !== undefined ||
-        data.arrival_at !== undefined
-    );
+    return {
+
+        essentialChanges:
+            data.pickup_point !== undefined ||
+            data.delivery_point !== undefined ||
+            data.departure_at !== undefined ||
+            data.arrival_at !== undefined,
+
+        priceChanges:
+            data.price_per_m3_cents !== undefined ||
+            data.min_price_cents !== undefined,
+
+        capacityReduction:
+            (data.capacity_l !== undefined && data.capacity_l < trip.capacity_l) ||
+            (data.capacity_g !== undefined && data.capacity_g < trip.capacity_g),
+
+        routeChanges:
+            data.origin_id !== undefined ||
+            data.destination_id !== undefined
+    };
 }
 
-// Comprobar si se modifican las tarifas del viaje
-function hasPriceChanges(data: UpdateTripData): boolean {
-    return ( data.price_per_m3_cents !== undefined ||  data.min_price_cents !== undefined );
+type TripChanges = ReturnType<typeof classifyTripChanges>; // obtiene automáticamente el tipo que devuelve la función
+
+
+// ---------------------- RESTRICCIONES DE EDICIÓN -------------------- //
+
+// Comprobar las restricciones de edición según las reservas del viaje
+async function checkTripBookingRestrictions( tripId: number, changes: TripChanges, transaction: Transaction) {
+
+    // Impedir modificar municipios o tarifas si existen reservas
+    if ((changes.routeChanges || changes.priceChanges) &&  await hasBookingsByTripId(tripId, transaction)) {
+
+        if (changes.routeChanges) {
+            throw new HttpError(409, "No se pueden modificar los municipios de un viaje que ya tiene solicitudes de reserva. Debes cancelar el viaje y publicar uno nuevo");
+        }
+
+        throw new HttpError(409, "No se pueden modificar las tarifas de un viaje que ya tiene solicitudes de reserva");
+    }
+
+    // Impedir modificar condiciones esenciales con reservas confirmadas
+    if ( changes.essentialChanges && await hasConfirmedBookingsByTripId(tripId, transaction)) {
+        throw new HttpError(409, "No se pueden modificar las condiciones esenciales de un viaje con reservas confirmadas");
+    }
 }
 
-// Comprobar si se reduce alguna de las capacidades del viaje
-function hasCapacityReduction( trip: Trip, data: UpdateTripData): boolean {
-    return ( ( data.capacity_l !== undefined && data.capacity_l < trip.capacity_l ) ||
-            ( data.capacity_g !== undefined && data.capacity_g < trip.capacity_g ) );
+// ---------------------- REDUCCIÓN DE CAPACIDAD -------------------- //
+
+// Comprobar la capacidad comprometida y generar posibles avisos
+async function checkTripCapacity( trip: Trip, data: UpdateTripData,  changes: TripChanges, transaction: Transaction): Promise<UpdateTripWarning[]> {
+
+    // No realizar consultas si no se reduce la capacidad
+    if (!changes.capacityReduction) {
+        return [];
+    }
+
+    const committedCapacity = await getCommittedCapacityByTripId(trip.id, transaction);
+
+    // Obtener las capacidades resultantes de la edición
+    const newCapacityL = data.capacity_l ?? trip.capacity_l;
+    const newCapacityG = data.capacity_g ?? trip.capacity_g;
+
+    if (newCapacityL < committedCapacity.volume_l) {
+        throw new HttpError(409, "La capacidad en litros no puede ser inferior al volumen comprometido");
+    }
+
+    if (newCapacityG < committedCapacity.weight_g) {
+        throw new HttpError(409, "La capacidad en gramos no puede ser inferior al peso comprometido");
+    }
+
+    // No generar avisos si las solicitudes pendientes van a ser rechazadas
+    if (changes.essentialChanges) {
+        return [];
+    }
+
+    // Calcular la nueva capacidad disponible
+    const availableVolume = newCapacityL - committedCapacity.volume_l;
+    const availableWeight = newCapacityG - committedCapacity.weight_g;
+
+    const pendingBookings = await getPendingBookingsByTripId(trip.id, transaction);
+
+    // Identificar las solicitudes que superan la capacidad disponible
+    const affectedBookingIds = pendingBookings
+        .filter(booking =>
+            booking.volume_l > availableVolume ||
+            booking.weight_g > availableWeight
+        )
+        .map(booking => booking.id);
+
+    // No generar avisos si no existen solicitudes afectadas
+    if (affectedBookingIds.length === 0) {
+        return [];
+    }
+
+    return [{
+        code: "PENDING_BOOKINGS_WITH_INSUFFICIENT_CAPACITY",
+        message: "Hay solicitudes pendientes que superan la capacidad disponible",
+        booking_ids: affectedBookingIds
+    }];
 }
 
-// Comprobar si se modifican los municipios del viaje
-function hasRouteChanges(data: UpdateTripData): boolean {
 
-    return ( data.origin_id !== undefined || data.destination_id !== undefined );
+// ---------------------- CONFIRMACIÓN DE RECHAZOS -------------------- //
+
+// Gestionar la confirmación del rechazo de solicitudes pendientes
+async function handlePendingBookingRejections( tripId: number, confirmedBookingIds: number[] | undefined, transaction: Transaction): Promise<UpdateTripConfirmation | undefined> {
+
+    const pendingBookings = await getPendingBookingsByTripId(tripId, transaction);
+    const pendingBookingIds = pendingBookings.map(booking => booking.id);
+
+    // No hay solicitudes pendientes que rechazar
+    if (pendingBookingIds.length === 0) {
+        return;
+    }
+
+    const acceptedBookingIds = new Set(confirmedBookingIds ?? []);
+
+    // Comprobar si falta confirmar el rechazo de alguna solicitud
+    const requiresConfirmation = pendingBookingIds.some( id => !acceptedBookingIds.has(id));
+
+    if (requiresConfirmation) {
+
+        return {
+            requires_confirmation: true,
+            code: "PENDING_BOOKINGS_WILL_BE_REJECTED",
+            error: "Si modificas las condiciones del viaje, se rechazarán sus solicitudes pendientes. Debes confirmar la operación",
+            booking_ids: pendingBookingIds
+        };
+    }
+
+    await rejectBookingsByTripId(tripId, ["pending"], transaction); // Rechazar las solicitudes una vez confirmada la operación
 }
 
 
 // ---------------------- ACTUALIZAR VIAJE -------------------- //
 
 // Editar/actualizar un viaje 
-async function updateTrip(tripId: number, body: UpdateTripBody, userId: number): Promise<UpdateTripResult> {
+async function updateTrip(tripId: number, body: UpdateTripBody, carrierId: number): Promise<UpdateTripResult> {
 
-    //Iniciamos transacción
+    // Iniciar transacción
     const result = await connection.transaction(async (transaction): Promise<UpdateTripResult> => {
 
-        const trip = await getEditableTrip(tripId, userId, transaction); //Recuperar y bloquear el viaje (comprobando los permisos)
+        const trip = await getEditableTrip(tripId, carrierId, transaction); //Recuperar y bloquear el viaje (comprobando los permisos)
         const data = prepareTripUpdate(trip, body); //Preparar solo los campos que realmente han cambiado
-        const warnings: UpdateTripWarning[] = []; //Array para guardar los posibles avisos generados durante la edición
 
         // ---------------------- SIN CAMBIOS -------------------- //
 
         // Si no se ha modificado nada, devolver el viaje sin realizar ninguna actualización en bd
-        if(Object.keys(data).length === 0){
-            return {data: trip, warnings};
+        if (Object.keys(data).length === 0) {
+            return { data: trip, warnings: [] };
         }
 
         // ---------------------- CLASIFICACIÓN DE CAMBIOS -------------------- //
 
-        const essentialChanges = hasEssentialChanges(data); // Comprobar si se modifican las condiciones esenciales del viaje (las fechas/hora o los puntos del viaje)
-        const priceChanges = hasPriceChanges(data); // Comprobar si se modifican las tarifas
-        const capacityReduction = hasCapacityReduction(trip, data); // Comprobar si se reduce la capacidad de peso o volumen
-        const routeChanges = hasRouteChanges(data); // Comprobar si se modifican los municipios
+       const changes = classifyTripChanges(trip, data);
 
-        // ---------------------- MODIFICACIÓN DE MUNICIPIOS Y TARIFAS -------------------- //
 
-        //Comprobar si se modifican municipios y tarifas que se tienen que quedar bloqueados desde la primera solicitud de reserva
-        if(routeChanges || priceChanges){
+       // ---------------------- REGLAS DE NEGOCIO -------------------- //
 
-            const hasBookings = await hasBookingsByTripId(tripId, transaction); // Comprobar si el viaje ha recibido alguna solicitud
+        // Comprobar las restricciones relacionadas con las reservas
+        await checkTripBookingRestrictions(tripId, changes, transaction);
 
-            if (hasBookings) {
-                
-                // Impedir modificar los municipios del viaje
-                if (routeChanges) {
-                    throw new HttpError( 409, "No se pueden modificar los municipios de un viaje que ya tiene solicitudes de reserva. Debes cancelar el viaje y publicar uno nuevo" );
-                }
-    
-                // Impedir modificar las tarifas del viaje
-                if (priceChanges) {
-                    throw new HttpError( 409, "No se pueden modificar las tarifas de un viaje que ya tiene solicitudes de reserva" );
-                }
+        // Comprobar la capacidad y generar posibles avisos
+        const warnings = await checkTripCapacity(trip, data, changes, transaction);
 
-            }
+        // Gestionar el rechazo de solicitudes por cambios esenciales
+        if (changes.essentialChanges) {
 
-        }
+            const confirmation = await handlePendingBookingRejections(
+                tripId,
+                body.confirm_pending_rejection_ids,
+                transaction
+            );
 
-        // ---------------------- MODIFICACIÓN DE CONDICIONES ESENCIALES -------------------- //
-
-        //Impedir modificar las condiciones esenciales si existen reservas confirmadas
-        if(essentialChanges){
-
-            const hasConfirmedBookings = await hasConfirmedBookingsByTripId(tripId, transaction);
-
-            if(hasConfirmedBookings){
-                throw new HttpError(409, "No se pueden modificar las condiciones esenciales de un viaje con reservas confirmadas");
-            }
-        }
-
-        // ---------------------- REDUCCIÓN DE CAPACIDAD -------------------- //
-
-        if(capacityReduction){
-
-            //Recuperar el volumen y peso comprometidos por las reservas
-            const committedCapacity = await getCommittedCapacityByTripId(tripId,transaction);
-
-            //Obtener las capacidades resultantes de la edición
-            const newCapacityL = data.capacity_l ?? trip.capacity_l;
-            const newCapacityG = data.capacity_g ?? trip.capacity_g;
-
-            //Impedir reducir el volumen por debajo de lo comprometido
-            if(newCapacityL < committedCapacity.volume_l){
-                throw new HttpError(409, "La capacidad en litros no puede ser inferior al volumen comprometido");
-            }
-
-            //Impedir reducir el peso por debajo de lo comprometido
-            if(newCapacityG < committedCapacity.weight_g){
-                throw new HttpError(409, "La capacidad en gramos no puede ser inferior al peso comprometido");
-            }
-
-            // ---------------------- AVISOS DE CAPACIDAD -------------------- //
-
-            //Consultar las pendientes solo si no van a ser rechazadas por una modificación de las condiciones esenciales
-            if(!essentialChanges){
-
-                //Calcular la nueva capacidad disponible
-                const availableVolume = newCapacityL - committedCapacity.volume_l;
-                const availableWeight = newCapacityG - committedCapacity.weight_g;
-
-                //Recuperar las solicitudes pendientes del viaje
-                const pendingBookings = await getPendingBookingsByTripId(tripId, transaction);
-
-                //Identificar las solicitudes que superan la nueva capacidad disponible
-                const affectedBookingIds = pendingBookings
-                                                .filter(booking =>
-                                                    booking.volume_l > availableVolume ||
-                                                    booking.weight_g > availableWeight
-                                                )
-                                                .map(booking => booking.id);
-                
-                //Generar un aviso si hay solicitudes afectadas
-                if(affectedBookingIds.length > 0){
-
-                    warnings.push({
-                        code: "PENDING_BOOKINGS_WITH_INSUFFICIENT_CAPACITY",
-                        message: "Hay solicitudes pendientes que superan la capacidad disponible",
-                        booking_ids: affectedBookingIds
-                    });
-                }
-                
-            }
-        }
-
-        // ---------------------- CONFIRMACIÓN DEL RECHAZO DE SOLICITUDES -------------------- //
-
-        if (essentialChanges) {
-        
-            const pendingBookings = await getPendingBookingsByTripId(tripId, transaction);  // Recuperar las solicitudes pendientes del viaje
-            const pendingBookingIds = pendingBookings.map(booking => booking.id); // Obtener los ids de las solicitudes que serían rechazadas
-            const acceptedBookingIds = new Set( body.confirm_pending_rejection_ids ?? [] ); // Recuperar los ids cuyo rechazo ha aceptado el transportista
-        
-            // Comprobar si existe alguna solicitud pendiente cuyo rechazo todavía no ha aceptado el transportista
-            const requiresConfirmation = pendingBookingIds.some( id => !acceptedBookingIds.has(id));
-        
-            // Solicitar confirmación antes de realizar cualquier modificación
-            if (requiresConfirmation) {
-            
-                return {
-                    requires_confirmation: true,
-                    code: "PENDING_BOOKINGS_WILL_BE_REJECTED",
-                    error: "Si modificas las condiciones del viaje, se rechazarán sus solicitudes pendientes. Debes confirmar la operación",
-                    booking_ids: pendingBookingIds
-                };
-            }
-        
-            // Rechazar las solicitudes pendientes una vez confirmada la operación
-            if (pendingBookingIds.length > 0) {
-            
-                await rejectBookingsByTripId( tripId, ["pending"], transaction );
+            if (confirmation !== undefined) {
+                return confirmation;
             }
         }
 
         // ---------------------- ACTUALIZAR VIAJE -------------------- //
 
-        const updateTrip = await updateTripInRepository(trip, data, transaction); //Guardar los cambios utilizando la misma transacción
+        const updatedTrip = await updateTripInRepository(trip, data, transaction); //Guardar los cambios utilizando la misma transacción
 
         // ---------------------- RESULTADO DE LA TRANSACCIÓN -------------------- //
 
-        return {data: updateTrip, warnings}; //devolver el viaje actualizado y los posibles avisos
+        return {data: updatedTrip, warnings}; //devolver el viaje actualizado y los posibles avisos
 
     });
 
@@ -501,103 +464,97 @@ async function updateTrip(tripId: number, body: UpdateTripBody, userId: number):
 
 // ---------------------- GESTIÓN DEL ESTADO DE LOS VIAJES -------------------- //
 
-//Recuperar y bloquear un viaje comprobando que pertenece al transportista
-async function getOwnedTripForUpdate(tripId: number, carrierId: number, transaction: Transaction) {
-    
-    const trip = await findTripByIdForUpdate(tripId, transaction); //Recuperar el viaje y bloquear su fila durante la transacción
 
-    if(!trip){
-        throw new HttpError(404, "El viaje no existe");
+// Configuración de las transiciones de estado de los viajes
+const tripTransitions = {
+
+    cancelled: {
+        requiredStatus: "published",
+        errorMessage: "Solo se pueden cancelar viajes publicados",
+        updateBookings: (tripId: number, transaction: Transaction) =>
+            rejectBookingsByTripId(tripId, ["pending", "confirmed"], transaction)
+    },
+
+    in_transit: {
+        requiredStatus: "published",
+        errorMessage: "Solo se pueden iniciar viajes publicados",
+        updateBookings: (tripId: number, transaction: Transaction) =>
+            startTripBookings(tripId, transaction)
+    },
+
+    completed: {
+        requiredStatus: "in_transit",
+        errorMessage: "Solo se pueden finalizar viajes en tránsito",
+        updateBookings: (tripId: number, transaction: Transaction) =>
+            completeTripBookings(tripId, transaction)
     }
 
-    if(trip.carrier_id !== carrierId){
-        throw new HttpError(403, "Solo puedes gestionar tus propios viajes");
-    }
+} as const; // as const permite conservar los valores literales y evita modificar accidentalmente la configuración desde TypeScript
 
-    return trip;
+
+
+// Gestionar una transición de estado del viaje y sus reservas
+async function transitionTripStatus(tripId: number, carrierId: number, transition: UpdateTripStatusData) {
+
+    const config = tripTransitions[transition.status]; // Recuperar la configuración de la transición solicitada
+
+    // Actualizar el viaje y sus reservas dentro de una misma transacción
+    return await connection.transaction(async (transaction) => {
+
+        const trip = await getOwnedTripForUpdate(tripId, carrierId, transaction);
+
+        // Comprobar que el estado actual permite realizar la transición
+        if (trip.status !== config.requiredStatus) {
+            throw new HttpError(409, config.errorMessage);
+        }
+
+        await config.updateBookings(tripId, transaction); // Actualizar las reservas según la transición solicitada
+
+        return await updateTripStatus(trip, transition, transaction); // Actualizar el estado del viaje
+    });
 }
+
 
 // ---------------------- CANCELACIÓN DE VIAJES -------------------- //
 
 // Cancelar un viaje del transportista autenticado y verificado
-async function cancelTrip( tripId: number, carrierId: number, cancelDescription: string){
+async function cancelTrip(tripId: number, carrierId: number, cancelDescription: string) {
 
     // Comprobar que el motivo de cancelación es un texto
-    if(typeof cancelDescription !== "string"){
-        throw new HttpError( 400, "El motivo de la cancelación debe ser un texto");
+    if (typeof cancelDescription !== "string") {
+        throw new HttpError(400, "El motivo de la cancelación debe ser un texto");
     }
 
-    const description = cancelDescription.trim(); // Normalizar el motivo de cancelación
+    // Normalizar el motivo de cancelación
+    const description = cancelDescription.trim();
 
-    if(description.length === 0){
-        throw new HttpError( 400, "Debes introducir un motivo de la cancelación");
+    if (description.length === 0) {
+        throw new HttpError(400, "Debes introducir un motivo de la cancelación");
     }
 
-    // Iniciar transacción para cancelar el viaje y rechazar sus reservas
-    const result = await connection.transaction(async (transaction) => {
-
-        const trip = await getOwnedTripForUpdate( tripId, carrierId,transaction );
-
-        if(trip.status !== "published"){
-            throw new HttpError( 409, "Solo se pueden cancelar viajes publicados");
-        }
-
-        await rejectBookingsByTripId(tripId, ["pending", "confirmed"], transaction ); // Rechazar las reservas pendientes y confirmadas del viaje
-        const cancelledTrip = await updateTripStatus( trip, "cancelled", transaction, description); // Actualizar conjuntamente el estado y el motivo de cancelación
-
-        return cancelledTrip;
-    });
-
-    return result; // Devolver el viaje una vez finalizada correctamente la transacción
+    return await transitionTripStatus(tripId, carrierId, { status: "cancelled", cancel_description: description });
 }
 
 
 // ---------------------- INICIO DE VIAJES -------------------- //
 
 // Iniciar un viaje del transportista (autenticado y verificado)
-async function startTrip(tripId: number, carrierId: number){
+async function startTrip(tripId: number, carrierId: number) {
 
-    // Iniciar una transacción para actualizar el viaje y sus reservas
-    const result = await connection.transaction(async (transaction) => {
-
-        const trip = await getOwnedTripForUpdate(tripId, carrierId, transaction); // Recuperar y bloquear el viaje (comprobando que pertene al transportista)
-
-        if(trip.status !== "published"){
-            throw new HttpError(409, "Solo se pueden iniciar viajes publicados");
-        }
-
-        await startTripBookings(tripId,transaction); // Rechazar las reservas pendientes y pasar las confirmadas a en tránsito
-        const startedTrip = await updateTripStatus(trip, "in_transit", transaction); // Actualizar el estado del viaje
-
-        return startedTrip;
+    return await transitionTripStatus(tripId, carrierId, {
+        status: "in_transit"
     });
-
-    return result;
 }
 
 
 // ---------------------- FINALIZACIÓN DE VIAJES -------------------- //
 
 // Finalizar un viaje del transportista (autenticado y verificado)
-async function completeTrip(tripId: number, carrierId: number){
+async function completeTrip(tripId: number, carrierId: number) {
 
-    const result = await connection.transaction( async (transaction) =>{
-
-        const trip = await getOwnedTripForUpdate(tripId,carrierId,transaction); //Recuperar y bloquear el viaje (comprobando que pertenece al transportista)
-
-        if (trip.status !== "in_transit"){
-            throw new HttpError(409, "Solo se pueden finalizar viajes en tránsito");
-        }
-
-        await completeTripBookings(tripId, transaction); // Pasar las reservas en tránsito a entregadas
-        const completedTrip = await updateTripStatus(trip,"completed",transaction); // Actualizar el estado del viaje
-
-        return completedTrip;
-
-    });
-
-    return result;
+    return await transitionTripStatus(tripId, carrierId, { status: "completed" });
 }
+
 
 
 export{

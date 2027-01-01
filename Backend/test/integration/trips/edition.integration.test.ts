@@ -1,206 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { randomUUID } from "node:crypto";
 
-import connection from "../../src/config/db.ts";
+import connection from "../../../src/config/db.ts";
+import { Location, Trip, Booking } from "../../../src/models/models.ts";
+import { updateTrip } from "../../../src/services/trip.service.ts";
+import { confirm } from "../../../src/services/booking.service.ts";
 
-import {
-    User,
-    Location,
-    Trip,
-    Booking
-} from "../../src/models/models.ts";
-
-import type { BookingStatus } from "../../src/models/booking.model.ts";
-import type { CreateTripBody } from "../../src/types/trip.types.ts";
-
-import { publishTrip, updateTrip } from "../../src/services/trip.service.ts";
-import { confirm } from "../../src/services/booking.service.ts";
-
-
-
-// ---------------------- DATOS DE PRUEBA -------------------- //
-
-// Crear los datos necesarios para probar la edición de viajes
-async function createEditionFixture() {
-
-    return await connection.transaction(async (transaction) => {
-
-        // Obtener los municipios mediante sus códigos INE
-        const origin = await Location.findOne({
-            where: { ine_code: "48020" },
-            transaction
-        });
-
-        const destination = await Location.findOne({
-            where: { ine_code: "28079" },
-            transaction
-        });
-
-        if (!origin || !destination) {
-            throw new Error("No se encuentran los municipios de prueba");
-        }
-
-
-        // Crear un administrador de prueba
-        const admin = await User.create({
-            name: "Administrador de prueba",
-            email: `test-admin-${randomUUID()}@example.com`,
-            password_hash: "hash-de-prueba",
-            company_name: null,
-            role: "admin",
-            verification_status: null,
-            verified_by: null
-        }, { transaction });
-
-
-        // Crear un transportista verificado
-        const carrier = await User.create({
-            name: "Transportista de prueba",
-            email: `test-carrier-${randomUUID()}@example.com`,
-            password_hash: "hash-de-prueba",
-            company_name: "Transportes de prueba",
-            role: "carrier",
-            verification_status: "verified",
-            verified_by: admin.id
-        }, { transaction });
-
-
-        // Crear un cliente de prueba
-        const client = await User.create({
-            name: "Cliente de prueba",
-            email: `test-client-${randomUUID()}@example.com`,
-            password_hash: "hash-de-prueba",
-            company_name: "Cliente de prueba",
-            role: "client",
-            verification_status: null,
-            verified_by: null
-        }, { transaction });
-
-
-        // Preparar los datos del viaje
-        const now = Date.now();
-
-        const body: CreateTripBody = {
-            origin_id: origin.id,
-            destination_id: destination.id,
-            pickup_point: "Almacén de prueba de Bilbao",
-            delivery_point: "Almacén de prueba de Madrid",
-            departure_at: new Date(
-                now + 24 * 60 * 60 * 1000
-            ).toISOString(),
-            arrival_at: new Date(
-                now + 48 * 60 * 60 * 1000
-            ).toISOString(),
-            capacity_l: 2500,
-            capacity_g: 1200000,
-            price_per_m3_cents: 3500,
-            min_price_cents: 1500
-        };
-
-        // Publicar el viaje mediante el servicio real
-        const trip = await publishTrip(
-            body,
-            carrier.id,
-            transaction
-        );
-
-        return {
-            admin,
-            carrier,
-            client,
-            trip
-        };
-    });
-}
-
-
-
-// ---------------------- FUNCIONES AUXILIARES -------------------- //
-
-// Tipo correspondiente a los datos de prueba
-type EditionFixture = Awaited<
-    ReturnType<typeof createEditionFixture>
->;
-
-
-// Crear una reserva de prueba directamente en PostgreSQL
-async function createTestBooking(
-    fixture: EditionFixture,
-    status: BookingStatus = "pending",
-    volume: number = 750,
-    weight: number = 300000
-) {
-
-    return await Booking.create({
-        trip_id: fixture.trip.id,
-        client_id: fixture.client.id,
-        cargo_description: "Mercancía de prueba",
-        volume_l: volume,
-        weight_g: weight,
-        total_price_cents: 3000,
-        status
-    });
-}
-
-
-// Eliminar únicamente los datos creados durante la prueba
-async function removeEditionFixture(fixture: EditionFixture) {
-
-    await connection.transaction(async (transaction) => {
-
-        // Eliminar primero las reservas por las restricciones de clave foránea
-        await Booking.destroy({
-            where: { trip_id: fixture.trip.id },
-            transaction
-        });
-
-        // Eliminar el viaje
-        await Trip.destroy({
-            where: { id: fixture.trip.id },
-            transaction
-        });
-
-        // Eliminar el transportista
-        await User.destroy({
-            where: { id: fixture.carrier.id },
-            transaction
-        });
-
-        // Eliminar el cliente
-        await User.destroy({
-            where: { id: fixture.client.id },
-            transaction
-        });
-
-        // Eliminar el administrador después del transportista verificado
-        await User.destroy({
-            where: { id: fixture.admin.id },
-            transaction
-        });
-    });
-}
-
-
-// Ejecutar una prueba con datos independientes
-async function withEditionFixture(
-    callback: (fixture: EditionFixture) => Promise<void>
-) {
-
-    // Crear y confirmar los datos de prueba
-    const fixture = await createEditionFixture();
-
-    try {
-
-        // Ejecutar la prueba
-        await callback(fixture);
-
-    } finally {
-
-        // Eliminar los datos incluso si falla alguna comprobación
-        await removeEditionFixture(fixture);
-    }
-}
-
+import { withTripFixture, createTestBooking } from "./fixtures.ts";
 
 
 // ---------------------- TESTS DE INTEGRACIÓN -------------------- //
@@ -224,7 +29,7 @@ describe("Integración de edición de viajes con PostgreSQL", () => {
 
     it("debe actualizar un viaje y guardar los cambios en PostgreSQL", async () => {
 
-        await withEditionFixture(async ({ trip, carrier }) => {
+        await withTripFixture(async ({ trip, carrier }) => {
 
             const result = await updateTrip(trip.id, {
                 capacity_l: 3000
@@ -252,12 +57,15 @@ describe("Integración de edición de viajes con PostgreSQL", () => {
 
     it("debe impedir modificar el origen o destino si el viaje recibió solicitudes", async () => {
 
-        await withEditionFixture(async (fixture) => {
+        await withTripFixture(async (fixture) => {
 
             const { trip, carrier } = fixture;
 
             // Incluso una solicitud cancelada bloquea los municipios
-            await createTestBooking(fixture, "cancelled");
+            await createTestBooking(fixture, "cancelled", {
+                volume_l: 750,
+                weight_g: 300000
+            });
 
             // Obtener un municipio diferente al origen y al destino actuales
             const newDestination = await Location.findOne({
@@ -288,11 +96,14 @@ describe("Integración de edición de viajes con PostgreSQL", () => {
 
     it("debe mantener las tarifas aunque todas las solicitudes estén rechazadas", async () => {
 
-        await withEditionFixture(async (fixture) => {
+        await withTripFixture(async (fixture) => {
 
             const { trip, carrier } = fixture;
 
-            await createTestBooking(fixture, "rejected");
+            await createTestBooking(fixture, "rejected", {
+                volume_l: 750,
+                weight_g: 300000
+            });
 
             await expect(
                 updateTrip(trip.id, {
@@ -317,16 +128,14 @@ describe("Integración de edición de viajes con PostgreSQL", () => {
 
     it("debe impedir reducir la capacidad por debajo de lo confirmado", async () => {
 
-        await withEditionFixture(async (fixture) => {
+        await withTripFixture(async (fixture) => {
 
             const { trip, carrier } = fixture;
 
-            const booking = await createTestBooking(
-                fixture,
-                "confirmed",
-                1500,
-                800000
-            );
+            const booking = await createTestBooking(fixture, "confirmed", {
+                volume_l: 1500,
+                weight_g: 800000
+            });
 
             await expect(
                 updateTrip(trip.id, {
@@ -349,23 +158,19 @@ describe("Integración de edición de viajes con PostgreSQL", () => {
 
     it("debe reducir la capacidad sin rechazar las solicitudes pendientes afectadas", async () => {
 
-        await withEditionFixture(async (fixture) => {
+        await withTripFixture(async (fixture) => {
 
             const { trip, carrier } = fixture;
 
-            await createTestBooking(
-                fixture,
-                "confirmed",
-                1500,
-                800000
-            );
+            await createTestBooking(fixture, "confirmed", {
+                volume_l: 1500,
+                weight_g: 800000
+            });
 
-            const pendingBooking = await createTestBooking(
-                fixture,
-                "pending",
-                750,
-                300000
-            );
+            const pendingBooking = await createTestBooking(fixture, "pending", {
+                volume_l: 750,
+                weight_g: 300000
+            });
 
             const result = await updateTrip(trip.id, {
                 capacity_l: 2000
@@ -398,19 +203,19 @@ describe("Integración de edición de viajes con PostgreSQL", () => {
 
     it("debe mantener los datos hasta confirmar el rechazo y guardar posteriormente los cambios", async () => {
 
-        await withEditionFixture(async (fixture) => {
+        await withTripFixture(async (fixture) => {
 
             const { trip, carrier } = fixture;
 
-            const pendingBooking = await createTestBooking(
-                fixture,
-                "pending"
-            );
+            const pendingBooking = await createTestBooking(fixture, "pending", {
+                volume_l: 750,
+                weight_g: 300000
+            });
 
-            const cancelledBooking = await createTestBooking(
-                fixture,
-                "cancelled"
-            );
+            const cancelledBooking = await createTestBooking(fixture, "cancelled", {
+                volume_l: 750,
+                weight_g: 300000
+            });
 
 
             // PRIMERA PETICIÓN: solicitar la edición
@@ -457,6 +262,7 @@ describe("Integración de edición de viajes con PostgreSQL", () => {
 
             // Las reservas previamente canceladas conservan su estado
             expect(storedCancelledBooking?.status).toBe("cancelled");
+            expect(storedCancelledBooking?.cancel_description).toBe("Cancelación de prueba");
         });
     });
 
@@ -466,14 +272,14 @@ describe("Integración de edición de viajes con PostgreSQL", () => {
 
     it("debe deshacer todos los cambios si falla la operación después de actualizar el viaje", async () => {
 
-        await withEditionFixture(async (fixture) => {
+        await withTripFixture(async (fixture) => {
 
             const { trip, carrier } = fixture;
 
-            const pendingBooking = await createTestBooking(
-                fixture,
-                "pending"
-            );
+            const pendingBooking = await createTestBooking(fixture, "pending", {
+                volume_l: 750,
+                weight_g: 300000
+            });
 
             // Preparar un error que provocará el rollback de la transacción
             const error = new Error(
@@ -549,16 +355,14 @@ describe("Integración de edición de viajes con PostgreSQL", () => {
 
     it("debe impedir que una confirmación concurrente deje la capacidad comprometida por encima de la ofrecida", async () => {
 
-        await withEditionFixture(async (fixture) => {
+        await withTripFixture(async (fixture) => {
 
             const { trip, carrier } = fixture;
 
-            const pendingBooking = await createTestBooking(
-                fixture,
-                "pending",
-                1500,
-                800000
-            );
+            const pendingBooking = await createTestBooking(fixture, "pending", {
+                volume_l: 1500,
+                weight_g: 800000
+            });
 
 
             // Ejecutar ambas operaciones concurrentemente

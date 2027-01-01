@@ -188,4 +188,88 @@ describe("Modelo Trip", () => {
         await expect(trip.validate()).resolves.toBeDefined();
     });
 
+
+    // ---------------------- MOTIVO DE CANCELACIÓN ---------------------- //
+
+    describe("Motivo de cancelación", () => {
+
+        it("debe asignar null al motivo de cancelación por defecto", () => {
+            const trip = Trip.build(validTrip);
+
+            expect(trip.cancel_description).toBeNull();
+        });
+
+
+        it("debe aceptar un motivo de cancelación nulo", async () => {
+            const trip = Trip.build({
+                ...validTrip,
+                cancel_description: null
+            });
+
+            expect(trip.cancel_description).toBeNull();
+
+            await expect(trip.validate()).resolves.toBeDefined();
+        });
+
+
+        it("debe aceptar un motivo de cancelación válido", async () => {
+            const trip = Trip.build({
+                ...validTrip,
+                status: "cancelled",
+                cancel_description: "Avería en el vehículo"
+            });
+
+            expect(trip.cancel_description).toBe("Avería en el vehículo");
+
+            await expect(trip.validate()).resolves.toBeDefined();
+        });
+
+
+        it("debe eliminar los espacios de los extremos del motivo", async () => {
+            const trip = Trip.build({
+                ...validTrip,
+                status: "cancelled",
+                cancel_description: "   Avería en el vehículo   "
+            });
+
+            expect(trip.cancel_description).toBe("Avería en el vehículo");
+
+            await expect(trip.validate()).resolves.toBeDefined();
+        });
+
+
+        it.each(["", "   "])(
+            "debe rechazar un motivo de cancelación vacío: %j",
+            async (description) => {
+                const trip = Trip.build({
+                    ...validTrip,
+                    status: "cancelled",
+                    cancel_description: description
+                });
+
+                expect(trip.cancel_description).toBe("");
+
+                await expect(trip.validate()).rejects.toThrow(
+                    "El motivo de la cancelación no puede estar vacío"
+                );
+            }
+        );
+
+
+        it("debe rechazar un motivo vacío introducido directamente", async () => {
+            const trip = Trip.build({
+                ...validTrip,
+                status: "cancelled"
+            });
+
+            // Evitar la normalización del setter para comprobar el validador
+            trip.setDataValue("cancel_description", "");
+
+            await expect(trip.validate()).rejects.toThrow(
+                "El motivo de la cancelación no puede estar vacío"
+            );
+        });
+
+    });
+
 });
