@@ -1,229 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { randomUUID } from "node:crypto";
 
-import connection from "../../src/config/db.ts";
+import connection from "../../../src/config/db.ts";
+import { Trip, Booking } from "../../../src/models/models.ts";
+import { startTrip } from "../../../src/services/trip.service.ts";
+import { confirm } from "../../../src/services/booking.service.ts";
 
-import {
-    User,
-    Location,
-    Trip,
-    Booking
-} from "../../src/models/models.ts";
-
-import type { BookingStatus } from "../../src/models/booking.model.ts";
-import type { CreateTripBody } from "../../src/types/trip.types.ts";
-
-import {
-    publishTrip,
-    startTrip
-} from "../../src/services/trip.service.ts";
-
-import { confirm } from "../../src/services/booking.service.ts";
-
-
-
-// ---------------------- DATOS DE PRUEBA -------------------- //
-
-// Crear los datos necesarios para probar el inicio de viajes
-async function createStartFixture() {
-
-    return await connection.transaction(async (transaction) => {
-
-        // Obtener los municipios mediante sus códigos INE
-        const origin = await Location.findOne({
-            where: { ine_code: "48020" },
-            transaction
-        });
-
-        const destination = await Location.findOne({
-            where: { ine_code: "28079" },
-            transaction
-        });
-
-        if (!origin || !destination) {
-            throw new Error("No se encuentran los municipios de prueba");
-        }
-
-
-        // Crear un administrador de prueba
-        const admin = await User.create({
-            name: "Administrador de prueba",
-            email: `test-admin-${randomUUID()}@example.com`,
-            password_hash: "hash-de-prueba",
-            company_name: null,
-            role: "admin",
-            verification_status: null,
-            verified_by: null
-        }, { transaction });
-
-
-        // Crear un transportista verificado
-        const carrier = await User.create({
-            name: "Transportista de prueba",
-            email: `test-carrier-${randomUUID()}@example.com`,
-            password_hash: "hash-de-prueba",
-            company_name: "Transportes de prueba",
-            role: "carrier",
-            verification_status: "verified",
-            verified_by: admin.id
-        }, { transaction });
-
-
-        // Crear un cliente de prueba
-        const client = await User.create({
-            name: "Cliente de prueba",
-            email: `test-client-${randomUUID()}@example.com`,
-            password_hash: "hash-de-prueba",
-            company_name: "Cliente de prueba",
-            role: "client",
-            verification_status: null,
-            verified_by: null
-        }, { transaction });
-
-
-        // Preparar los datos del viaje
-        const now = Date.now();
-
-        const body: CreateTripBody = {
-            origin_id: origin.id,
-            destination_id: destination.id,
-            pickup_point: "Almacén de prueba de Bilbao",
-            delivery_point: "Almacén de prueba de Madrid",
-            departure_at: new Date(
-                now + 24 * 60 * 60 * 1000
-            ).toISOString(),
-            arrival_at: new Date(
-                now + 48 * 60 * 60 * 1000
-            ).toISOString(),
-            capacity_l: 2500,
-            capacity_g: 1200000,
-            price_per_m3_cents: 3500,
-            min_price_cents: 1500
-        };
-
-
-        // Publicar el viaje mediante el servicio real
-        const trip = await publishTrip(
-            body,
-            carrier.id,
-            transaction
-        );
-
-
-        // Crear otro viaje para comprobar que el inicio
-        // no afecta a reservas pertenecientes a otros viajes
-        const anotherTrip = await publishTrip({
-            ...body,
-            departure_at: new Date(
-                now + 72 * 60 * 60 * 1000
-            ).toISOString(),
-            arrival_at: new Date(
-                now + 96 * 60 * 60 * 1000
-            ).toISOString()
-        }, carrier.id, transaction);
-
-
-        return {
-            admin,
-            carrier,
-            client,
-            trip,
-            anotherTrip
-        };
-    });
-}
-
-
-
-// ---------------------- FUNCIONES AUXILIARES -------------------- //
-
-// Tipo correspondiente a los datos de prueba
-type StartFixture = Awaited<
-    ReturnType<typeof createStartFixture>
->;
-
-
-// Crear una reserva de prueba directamente en PostgreSQL
-async function createTestBooking(
-    fixture: StartFixture,
-    status: BookingStatus = "pending",
-    tripId: number = fixture.trip.id
-) {
-
-    return await Booking.create({
-        trip_id: tripId,
-        client_id: fixture.client.id,
-        cargo_description: "Mercancía de prueba",
-        volume_l: 500,
-        weight_g: 200000,
-        total_price_cents: 3000,
-        status
-    });
-}
-
-
-// Eliminar únicamente los datos creados durante la prueba
-async function removeStartFixture(fixture: StartFixture) {
-
-    await connection.transaction(async (transaction) => {
-
-        const tripIds = [
-            fixture.trip.id,
-            fixture.anotherTrip.id
-        ];
-
-        // Eliminar primero las reservas por las claves foráneas
-        await Booking.destroy({
-            where: { trip_id: tripIds },
-            transaction
-        });
-
-        // Eliminar los viajes de prueba
-        await Trip.destroy({
-            where: { id: tripIds },
-            transaction
-        });
-
-        // Eliminar el transportista
-        await User.destroy({
-            where: { id: fixture.carrier.id },
-            transaction
-        });
-
-        // Eliminar el cliente
-        await User.destroy({
-            where: { id: fixture.client.id },
-            transaction
-        });
-
-        // Eliminar el administrador después del transportista
-        await User.destroy({
-            where: { id: fixture.admin.id },
-            transaction
-        });
-    });
-}
-
-
-// Ejecutar una prueba con datos independientes
-async function withStartFixture(
-    callback: (fixture: StartFixture) => Promise<void>
-) {
-
-    // Crear y confirmar los datos de prueba
-    const fixture = await createStartFixture();
-
-    try {
-
-        await callback(fixture);
-
-    } finally {
-
-        // Eliminar los datos incluso si falla alguna comprobación
-        await removeStartFixture(fixture);
-    }
-}
-
+import { withTripFixture, withTripPairFixture, createTestBooking } from "./fixtures.ts";
 
 
 // ---------------------- TESTS DE INTEGRACIÓN -------------------- //
@@ -247,7 +29,7 @@ describe("Integración de inicio de viajes con PostgreSQL", () => {
 
     it("debe iniciar un viaje sin reservas antes de la hora prevista de salida", async () => {
 
-        await withStartFixture(async ({ trip, carrier }) => {
+        await withTripFixture(async ({ trip, carrier }) => {
 
             // Conservar las fechas previstas del viaje
             const departureAt = trip.departure_at;
@@ -274,7 +56,7 @@ describe("Integración de inicio de viajes con PostgreSQL", () => {
 
     it("debe actualizar las reservas pendientes y confirmadas sin modificar otras reservas", async () => {
 
-        await withStartFixture(async (fixture) => {
+        await withTripPairFixture(async (fixture) => {
 
             const { trip, carrier, anotherTrip } = fixture;
 
@@ -300,17 +82,9 @@ describe("Integración de inicio de viajes con PostgreSQL", () => {
             );
 
             // Crear reservas pertenecientes a otro viaje
-            const anotherPendingBooking = await createTestBooking(
-                fixture,
-                "pending",
-                anotherTrip.id
-            );
+            const anotherPendingBooking = await createTestBooking(fixture, "pending", { trip_id: anotherTrip.id });
 
-            const anotherConfirmedBooking = await createTestBooking(
-                fixture,
-                "confirmed",
-                anotherTrip.id
-            );
+            const anotherConfirmedBooking = await createTestBooking(fixture, "confirmed", { trip_id: anotherTrip.id });
 
 
             // Iniciar el viaje
@@ -341,6 +115,7 @@ describe("Integración de inicio de viajes con PostgreSQL", () => {
             // conservan su estado
             expect(rejectedBooking.status).toBe("rejected");
             expect(cancelledBooking.status).toBe("cancelled");
+            expect(cancelledBooking.cancel_description).toBe("Cancelación de prueba");
 
             // Los demás viajes y sus reservas no se modifican
             expect(anotherTrip.status).toBe("published");
@@ -355,7 +130,7 @@ describe("Integración de inicio de viajes con PostgreSQL", () => {
 
     it("debe permitir iniciar un viaje después de la hora prevista de salida", async () => {
 
-        await withStartFixture(async (fixture) => {
+        await withTripFixture(async (fixture) => {
 
             const { trip, carrier } = fixture;
 
@@ -400,7 +175,7 @@ describe("Integración de inicio de viajes con PostgreSQL", () => {
         "debe impedir iniciar un viaje en estado $tripStatus",
         async ({ tripStatus, bookingStatus }) => {
 
-            await withStartFixture(async (fixture) => {
+            await withTripFixture(async (fixture) => {
 
                 const { trip, carrier } = fixture;
 
@@ -439,7 +214,7 @@ describe("Integración de inicio de viajes con PostgreSQL", () => {
 
     it("debe deshacer todos los cambios si falla la operación después de actualizar el viaje", async () => {
 
-        await withStartFixture(async (fixture) => {
+        await withTripFixture(async (fixture) => {
 
             const { trip, carrier } = fixture;
 
@@ -531,7 +306,7 @@ describe("Integración de inicio de viajes con PostgreSQL", () => {
 
     it("debe mantener la consistencia al iniciar un viaje mientras se confirma una reserva", async () => {
 
-        await withStartFixture(async (fixture) => {
+        await withTripFixture(async (fixture) => {
 
             const { trip, carrier } = fixture;
 

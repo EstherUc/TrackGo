@@ -143,4 +143,82 @@ describe("Modelo Booking", () => {
         });
     });
 
+
+        // ---------------------- MOTIVO DE CANCELACIÓN ---------------------- //
+
+    // Comprobar que el motivo de cancelación admite null
+    it("debe aceptar un motivo de cancelación nulo", async () => {
+
+        const booking = Booking.build({
+            ...validBooking,
+            cancel_description: null
+        });
+
+        expect(booking.cancel_description).toBeNull();
+
+        await expect(booking.validate()).resolves.toBeDefined();
+    });
+
+
+    // Comprobar que una reserva admite un motivo válido
+    it("debe aceptar un motivo de cancelación válido", async () => {
+
+        const booking = Booking.build({
+            ...validBooking,
+            status: "cancelled",
+            cancel_description: "El cliente ya no necesita el transporte"
+        });
+
+        expect(booking.cancel_description).toBe(
+            "El cliente ya no necesita el transporte"
+        );
+
+        await expect(booking.validate()).resolves.toBeDefined();
+    });
+
+
+    // Comprobar la normalización del motivo de cancelación
+    it("debe eliminar los espacios de los extremos del motivo de cancelación", () => {
+
+        const booking = Booking.build({
+            ...validBooking,
+            cancel_description: "   Cambio de planificación   "
+        });
+
+        expect(booking.cancel_description).toBe(
+            "Cambio de planificación"
+        );
+    });
+
+
+    // Comprobar la conversión de motivos vacíos a null
+    it.each(["", "   "])(
+        "debe convertir el motivo de cancelación vacío %j en null",
+        async (description) => {
+
+            const booking = Booking.build({
+                ...validBooking,
+                cancel_description: description
+            });
+
+            expect(booking.cancel_description).toBeNull();
+
+            await expect(booking.validate()).resolves.toBeDefined();
+        }
+    );
+
+
+    // Comprobar el validador sin pasar por el setter
+    it("debe rechazar un motivo vacío introducido directamente", async () => {
+
+        const booking = Booking.build(validBooking);
+
+        // Introducir un valor vacío evitando la normalización del setter
+        booking.setDataValue("cancel_description", "");
+
+        await expect(booking.validate()).rejects.toThrow(
+            "El motivo de la cancelación no puede estar vacío"
+        );
+    });
+
 });

@@ -77,19 +77,22 @@ El comando `type-check:tests` comprueba los tipos del backend y de los tests con
 
 ### Tests automatizados (desde la raíz, con Docker)
 
-El backend dispone de tests con Vitest: pruebas unitarias de los modelos y sus asociaciones, pruebas de integración que verifican las consultas y las principales restricciones de PostgreSQL, y pruebas de los middlewares HTTP mediante Supertest.
+El backend dispone de tests con Vitest: pruebas unitarias de los modelos, asociaciones, validadores, repositorios, servicios y controladores; pruebas HTTP de rutas y middlewares con Supertest; y pruebas de integración con PostgreSQL.
 
 | Acción | Comando |
 | --- | --- |
 | Ejecutar todos los tests | `sudo docker compose exec backend npm test` |
-| Tests unitarios | `sudo docker compose exec backend npm test -- test/models` |
+| Tests de modelos | `sudo docker compose exec backend npm test -- test/models` |
 | Tests de integración | `sudo docker compose exec backend npm test -- test/integration` |
 | Tests de middlewares | `sudo docker compose exec backend npm test -- test/middlewares` |
+| Tests de servicios de Trips | `sudo docker compose exec backend npm test -- test/services/trips` |
+| Tests de rutas de Trips | `sudo docker compose exec backend npm test -- test/routes/trips` |
+| Tests de integración de Trips | `sudo docker compose exec backend npm test -- test/integration/trips` |
 | Ejecutar un único archivo (ejemplo) | `sudo docker compose exec backend npm test -- test/models/trip.test.ts` |
 | Tests en modo watch | `sudo docker compose exec backend npm run test:watch` |
 | Cobertura de tests | `sudo docker compose exec backend npm run test:coverage` |
 
-Los tests unitarios validan los modelos en memoria. Los tests de los middlewares de errores y de validación de peticiones utilizan aplicaciones Express de prueba y Supertest, sin necesidad de una conexión a PostgreSQL. Los tests del middleware de validación también comprueban directamente la delegación de peticiones y errores mediante `next()`. Los tests de integración con la base de datos necesitan PostgreSQL levantado y el catálogo de municipios inicializado. Estos últimos utilizan transacciones con rollback para no dejar registros de prueba persistentes. Usar únicamente la base de datos local de desarrollo, nunca producción. Las secuencias de identificadores pueden avanzar aunque se haga rollback.
+Los tests de modelos realizan las validaciones en memoria. Los tests unitarios de lógica y las pruebas HTTP aisladas utilizan datos de prueba, mocks o aplicaciones Express de prueba con Supertest, según la capa. Los tests del middleware de validación también comprueban directamente la delegación de peticiones y errores mediante `next()`. Los tests de integración con la base de datos necesitan PostgreSQL levantado y el catálogo de municipios inicializado. Los datos de prueba se aíslan mediante transacciones con rollback o mediante la creación y posterior limpieza de registros de prueba, según la operación. Usar únicamente la base de datos local de desarrollo, nunca producción. Las secuencias de identificadores pueden avanzar aunque se haga rollback o se eliminen los registros.
 
 No es necesario reconstruir Docker al añadir o modificar tests ni ejecutar `npm run build` para probarlos. Swagger y JSDoc siguen pendientes de configurar.
 
@@ -149,6 +152,9 @@ Backend/
 │   ├── controllers/           # Gestionan peticiones y respuestas HTTP
 │   ├── docs/                  # Documentación de la API (Swagger)
 │   ├── middlewares/           # Autenticación, permisos, validación y gestión de errores
+│   │   ├── isAuthenticated.middleware.ts
+│   │   ├── authorizeRole.middleware.ts
+│   │   ├── requireVerification.middleware.ts
 │   │   ├── error.middleware.ts
 │   │   └── validation.middleware.ts
 │   ├── models/                # Modelos Sequelize y asociaciones
@@ -167,6 +173,11 @@ Backend/
 │   └── index.ts               # Arranque y configuración de Express
 ├── test/                      # Tests automatizados con Vitest
 │   ├── models/                # Tests unitarios de modelos y asociaciones
+│   ├── validators/            # Tests de validación de datos
+│   ├── repositories/          # Tests de consultas y operaciones de repositorio
+│   ├── services/              # Tests de lógica de negocio
+│   ├── controllers/           # Tests de controladores
+│   ├── routes/                # Tests HTTP de rutas
 │   ├── integration/           # Tests de integración con PostgreSQL
 │   ├── middlewares/           # Tests de middlewares HTTP
 │   │   ├── error.middleware.test.ts
@@ -180,6 +191,22 @@ Backend/
 ```
 
 Flujo de una petición: **routes → middlewares/validators → controllers → services → repositories → models → PostgreSQL**. Separar las consultas de la lógica de negocio y de las respuestas HTTP.
+
+#### Organización de los tests de Trips
+
+Los tests de Trips se agrupan por capa y por operación, sin modificar la organización de los demás módulos.
+
+| Carpeta (dentro de `Backend/test/`) | Qué comprueba |
+|---|---|
+| `models/` | Modelos y asociaciones. |
+| `validators/trips/` | Datos de publicación, consulta, edición y cancelación. |
+| `repositories/trips/` | Publicación, consulta, edición y actualización de estados. |
+| `services/trips/` | Reglas de negocio por operación; edición separada también por restricciones de reservas y capacidad. |
+| `controllers/trips/` | Entrada validada y respuestas de cada operación. |
+| `routes/trips/` | Autenticación, permisos, validación y flujo HTTP. |
+| `integration/trips/` | Persistencia real, transacciones y concurrencia. |
+
+Ejemplo: `services/trips/publication.test.ts`. Los tests de integración utilizan el sufijo `.integration.test.ts`. Los archivos auxiliares (`helpers.ts`, `mocks.ts`, `fixtures.ts`, según la capa) contienen código reutilizable para las pruebas, no tests independientes.
 
 ### Frontend
 
@@ -265,7 +292,7 @@ No eliminar los `.gitkeep` de las demás carpetas que sigan vacías.
 | Servicio backend | `trip.service.ts` |
 | Controlador backend | `trip.controller.ts` |
 | Rutas | `trip.routes.ts` |
-| Middleware | `auth.middleware.ts` |
+| Middleware | `isAuthenticated.middleware.ts` |
 | Validador | `trip.validator.ts` |
 | Tipos backend/frontend | `trip.types.ts` |
 | Servicio frontend | `trip.service.ts` |
@@ -273,7 +300,7 @@ No eliminar los `.gitkeep` de las demás carpetas que sigan vacías.
 | CSS Module | `TripCard.module.css` |
 | Hook | `useAuth.ts` |
 | Contexto React | `AuthContext.tsx` |
-| Test | `trip.service.test.ts` |
+| Test | `test/services/trips/publication.test.ts` |
 
 - Usar TypeScript en ambos proyectos; `.tsx` si contiene JSX y `.ts` en el resto.
 - `PascalCase` en componentes, páginas y clases de modelos; `camelCase` en funciones y variables; `snake_case` en las columnas SQL y atributos de los modelos existentes.
@@ -312,9 +339,9 @@ Para lanzar un error controlado desde un servicio, controlador o middleware, uti
 ```typescript
 import { HttpError } from "../utils/HttpError.ts";
 
-// Comprobar que el transportista está verificado
-if (carrier.verification_status !== "verified") {
-    throw new HttpError(403, "El transportista no está verificado");
+// Comprobar que el viaje pertenece al transportista autenticado
+if (trip.carrier_id !== carrierId) {
+    throw new HttpError(403, "Solo puedes gestionar tus propios viajes");
 }
 ```
 
@@ -335,7 +362,7 @@ Las respuestas gestionadas por el middleware de errores tendrán el siguiente fo
 
 ```json
 {
-    "error": "El transportista no está verificado"
+    "error": "Solo puedes gestionar tus propios viajes"
 }
 ```
 

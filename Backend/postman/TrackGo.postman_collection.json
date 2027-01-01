@@ -614,7 +614,7 @@
 								"header": [],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Almacén de Bilbao\",\n    \"delivery_point\": \"Almacén de Madrid\",\n    \"departure_at\": \"2027-01-21T08:00:00.000Z\",\n    \"arrival_at\": \"2027-01-21T13:30:00.000Z\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
+									"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Polígono industrial de Bolueta, Bilbao\",\n    \"delivery_point\": \"Centro logístico de Villaverde, Madrid\",\n    \"departure_at\": \"2027-01-25T07:00:00.000Z\",\n    \"arrival_at\": \"2027-01-25T12:30:00.000Z\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
 									"options": {
 										"raw": {
 											"language": "json"
@@ -1773,6 +1773,15 @@
 									"request": {
 										"method": "POST",
 										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"cancel_description\": \"Avería en el vehículo\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
 										"url": {
 											"raw": "{{baseUrl}}/trips/999999/cancel",
 											"host": [
@@ -1792,6 +1801,15 @@
 									"request": {
 										"method": "POST",
 										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"cancel_description\": \"Avería en el vehículo\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
 										"url": {
 											"raw": "{{baseUrl}}/trips/2/cancel",
 											"host": [
@@ -1811,6 +1829,15 @@
 									"request": {
 										"method": "POST",
 										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"cancel_description\": \"Avería en el vehículo\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
 										"url": {
 											"raw": "{{baseUrl}}/trips/75/cancel",
 											"host": [
@@ -1830,6 +1857,15 @@
 									"request": {
 										"method": "POST",
 										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"cancel_description\": \"Avería en el vehículo\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
 										"url": {
 											"raw": "{{baseUrl}}/trips/76/cancel",
 											"host": [
@@ -1849,14 +1885,23 @@
 									"request": {
 										"method": "POST",
 										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"cancel_description\": \"Cambio de planificación del transportista\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
 										"url": {
-											"raw": "{{baseUrl}}/trips/77/cancel",
+											"raw": "{{baseUrl}}/trips/27/cancel",
 											"host": [
 												"{{baseUrl}}"
 											],
 											"path": [
 												"trips",
-												"77",
+												"27",
 												"cancel"
 											]
 										}
@@ -1866,37 +1911,261 @@
 							]
 						},
 						{
-							"name": "Cancelar un viaje sin reservas (200)",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"url": {
-									"raw": "{{baseUrl}}/trips/77/cancel",
-									"host": [
-										"{{baseUrl}}"
-									],
-									"path": [
-										"trips",
-										"77",
-										"cancel"
+							"name": "Validación del motivo de cancelación",
+							"item": [
+								{
+									"name": "Pruebas de error",
+									"item": [
+										{
+											"name": "Cancelar sin motivo (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con id inválido (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": \"Avería en el vehículo\"\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/abc/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"abc",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo nulo (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": null\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo numérico (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": null\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo booleano (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": true\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo de tipo array (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": [\"Avería en el vehículo\"]\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo vacío (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": \"\"\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo formado por espacios (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": \"     \"\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										}
 									]
 								}
-							},
-							"response": []
+							]
 						},
 						{
-							"name": "Cancelar un viaje con reservas (200)",
+							"name": "Cancelar viaje sin reservas con motivo (200)",
 							"request": {
 								"method": "POST",
 								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"cancel_description\": \"   Avería en el vehículo   \"\n}\n",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
 								"url": {
-									"raw": "{{baseUrl}}/trips/78/cancel",
+									"raw": "{{baseUrl}}/trips/27/cancel",
 									"host": [
 										"{{baseUrl}}"
 									],
 									"path": [
 										"trips",
-										"78",
+										"27",
 										"cancel"
 									]
 								}
@@ -1908,14 +2177,51 @@
 							"request": {
 								"method": "POST",
 								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"cancel_description\": \"El viaje no pudo realizarse por una avería\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
 								"url": {
-									"raw": "{{baseUrl}}/trips/50/cancel",
+									"raw": "{{baseUrl}}/trips/248/cancel",
 									"host": [
 										"{{baseUrl}}"
 									],
 									"path": [
 										"trips",
-										"50",
+										"248",
+										"cancel"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Cancelar viaje con reservas y motivo (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"cancel_description\": \"El transportista no puede realizar el viaje por motivos personales\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/trips/247/cancel",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"247",
 										"cancel"
 									]
 								}

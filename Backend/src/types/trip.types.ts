@@ -58,21 +58,6 @@ export type MyTripsFilters = {
 };
 
 
-// Parámetros validados recibidos en la query de la petición
-export type MyTripsQuery = {
-    status?: TripStatus;                // Estado del viaje
-    origin_id?: string;                 // ID del municipio de origen
-    destination_id?: string;            // ID del municipio de destino
-    departure_from?: string;            // Fecha y hora mínima de salida en formato ISO: AAAA-MM-DDThh:mm:ss
-    departure_to?: string;              // Fecha y hora máxima de salida en formato ISO: AAAA-MM-DDThh:mm:ss
-    upcoming?: string;                  // Filtrar viajes futuros ("true" o "false")
-    page?: string;                      // Número de página solicitada
-    limit?: string;                     // Número de resultados por página
-    sort_by?: MyTripsSortBy;            // Campo por el que ordenar los viajes
-    sort_order?: MyTripsSortOrder;      // Dirección de la ordenación
-};
-
-
 // ---------------------- EDICIÓN DE VIAJES -------------------- //
 
 //Datos recibidos en el body para modificar un viaje. Todos los campos son opcionales porque la edición es parcial
@@ -99,3 +84,15 @@ export type UpdateTripConfirmation = {
 
 // Posibles resultados de la edición de un viaje. (Viaje actualizado y posibles avisos o mensaje, código e identificadores de las solicitudes afectadas)
 export type UpdateTripResult = { data: Trip; warnings: UpdateTripWarning[]; } | UpdateTripConfirmation;
+
+
+// ---------------------- CANCELACIÓN DE VIAJES -------------------- //
+
+// Datos necesarios para cancelar un viaje
+export type CancelTripBody = { cancel_description: string; }; // Motivo obligatorio de la cancelación
+
+
+// ---------------------- CAMBIOS DE ESTADO -------------------- //
+
+// Datos permitidos para actualizar el estado de un viaje
+export type UpdateTripStatusData = { status: "cancelled"; cancel_description: string } | { status: "in_transit" | "completed"; cancel_description?: never };
