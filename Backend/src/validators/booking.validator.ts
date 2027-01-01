@@ -96,10 +96,26 @@ const updateBookingValidator: ValidationChain[] = [
 
 ];
 
+// ---------------------- CANCELAR RESERVA -------------------- //
+
+// Validaciones de los datos recibidos para cancelar una reserva
+const cancelBookingValidator: ValidationChain[] = [
+
+    // Validar el motivo de la cancelación
+    body("cancel_description")
+        .isString()
+        .withMessage("El motivo de la cancelación debe ser un texto")
+        .bail()
+        .trim()
+        .notEmpty()
+        .withMessage("Debes introducir un motivo de la cancelación")
+];
+
 
 // Exportar validadores
 export {
     bookingIdValidator,
     createBookingValidator,
-    updateBookingValidator
+    updateBookingValidator,
+    cancelBookingValidator
 };

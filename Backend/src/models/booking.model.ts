@@ -31,6 +31,7 @@ class Booking extends Model<InferAttributes<Booking>, InferCreationAttributes<Bo
     declare weight_g: number;                         // Peso de la mercancía reservado en gramos
     declare total_price_cents: number;                // Precio total de la reserva en céntimos de euro
     declare status: CreationOptional<BookingStatus>; // Estado de la reserva (pending por defecto)
+    declare cancel_description: string | null;        // Motivo de la cancelación
     declare created_at: CreationOptional<Date>;       // Fecha y hora de creación de la reserva (automática)
     declare updated_at: CreationOptional<Date>;       // Fecha y hora de la última modificación (automática)
 }
@@ -140,6 +141,19 @@ Booking.init(
             ),
             allowNull: false,
             defaultValue: "pending"
+        },
+        cancel_description: {
+            type: DataTypes.TEXT,
+            allowNull: true,
+            // Eliminar los espacios al principio y al final de la descripción
+            set(value: string | null) {
+                this.setDataValue("cancel_description", value?.trim() || null);
+            },
+            validate: {
+                notEmpty: {
+                    msg: "El motivo de la cancelación no puede estar vacío"
+                }
+            }
         },
         created_at: {
             type: DataTypes.DATE,

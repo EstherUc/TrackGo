@@ -68,6 +68,11 @@ export interface UpdateBookingData {
     weight_g: number;
 }
 
+// Datos enviados para cancelar una reserva
+export interface CancelBookingData{
+    cancel_description: string;
+}
+
 
 // ---------------------- RESPUESTA DEL BACKEND ---------------------- //
 export interface Booking {
@@ -79,6 +84,7 @@ export interface Booking {
     weight_g: number;
     total_price_cents: number;
     status: BookingStatus;
+    cancel_description: string | null;
     created_at: string;
     updated_at: string;
     trip: BookingTrip;      //Datos del viaje

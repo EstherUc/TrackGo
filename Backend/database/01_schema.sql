@@ -106,6 +106,7 @@ CREATE TABLE trips (
     price_per_m3_cents  INTEGER NOT NULL,
     min_price_cents     INTEGER NOT NULL,
     status              trip_status NOT NULL DEFAULT 'published',
+    cancel_description  TEXT NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
@@ -126,7 +127,8 @@ CREATE TABLE trips (
     CONSTRAINT ck_trips_price_per_m3_positive CHECK (price_per_m3_cents > 0),
     CONSTRAINT ck_trips_min_price_nonnegative CHECK (min_price_cents >= 0),
     CONSTRAINT ck_trips_pickup_point_not_empty CHECK (BTRIM(pickup_point) <> ''),
-    CONSTRAINT ck_trips_delivery_point_not_empty CHECK (BTRIM(delivery_point) <> '')
+    CONSTRAINT ck_trips_delivery_point_not_empty CHECK (BTRIM(delivery_point) <> ''),
+    CONSTRAINT ck_trips_cancel_description_not_empty CHECK (cancel_description IS NULL OR BTRIM(cancel_description) <> '')
 );
 
 -- 5. Tabla BOOKINGS
@@ -139,6 +141,7 @@ CREATE TABLE bookings (
     weight_g            INTEGER NOT NULL,
     total_price_cents   INTEGER NOT NULL,
     status              booking_status NOT NULL DEFAULT 'pending',
+    cancel_description  TEXT NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
@@ -152,7 +155,8 @@ CREATE TABLE bookings (
     CONSTRAINT ck_bookings_volume_positive CHECK (volume_l > 0),
     CONSTRAINT ck_bookings_weight_positive CHECK (weight_g > 0),
     CONSTRAINT ck_bookings_total_price_positive CHECK (total_price_cents > 0),
-    CONSTRAINT ck_bookings_description_not_empty CHECK (BTRIM(cargo_description) <> '')
+    CONSTRAINT ck_bookings_description_not_empty CHECK (BTRIM(cargo_description) <> ''),
+    CONSTRAINT ck_bookings_cancel_description_not_empty CHECK (cancel_description IS NULL OR BTRIM(cancel_description) <> '')
 );
 
 -- 7. Índices sugeridos

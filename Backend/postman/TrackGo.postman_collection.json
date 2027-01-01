@@ -1,6 +1,6 @@
 {
 	"info": {
-		"_postman_id": "1cc9ee27-d6f4-4529-9391-7f297c6f1792",
+		"_postman_id": "789bc1d9-c028-4c85-a400-0471cb237ac5",
 		"name": "TrackGo",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
 		"_exporter_id": "34826687"
@@ -135,6 +135,143 @@
 				},
 				{
 					"name": "Login usuario rol client",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var template = `",
+									"<style>",
+									"    .chart-container {",
+									"        max-width: 800px;",
+									"        margin: 20px auto;",
+									"        font-family: Arial, sans-serif;",
+									"    }",
+									"    .message {",
+									"        padding: 16px;",
+									"        border-radius: 6px;",
+									"        background: #f4f6f8;",
+									"        color: #333;",
+									"        text-align: center;",
+									"    }",
+									"</style>",
+									"",
+									"<div class=\"chart-container\">",
+									"    {{#if response.chartable}}",
+									"        <canvas id=\"responseChart\"></canvas>",
+									"    {{else}}",
+									"        <div class=\"message\">{{response.message}}</div>",
+									"    {{/if}}",
+									"</div>",
+									"",
+									"<script src=\"https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.min.js\"></script>",
+									"<script>",
+									"    pm.getData(function (err, value) {",
+									"        if (err || !value.response.chartable) {",
+									"            return;",
+									"        }",
+									"",
+									"        var chartData = value.response;",
+									"        var ctx = document.getElementById(\"responseChart\").getContext(\"2d\");",
+									"",
+									"        new Chart(ctx, {",
+									"            type: chartData.chartType,",
+									"            data: {",
+									"                labels: chartData.labels,",
+									"                datasets: [{",
+									"                    label: chartData.datasetLabel,",
+									"                    data: chartData.values,",
+									"                    backgroundColor: [",
+									"                        \"#36a2eb\",",
+									"                        \"#4bc0c0\",",
+									"                        \"#ffcd56\",",
+									"                        \"#ff6384\",",
+									"                        \"#9966ff\"",
+									"                    ],",
+									"                    borderColor: \"#2f80b7\",",
+									"                    borderWidth: 1",
+									"                }]",
+									"            },",
+									"            options: {",
+									"                responsive: true,",
+									"                legend: {",
+									"                    display: true",
+									"                },",
+									"                title: {",
+									"                    display: true,",
+									"                    text: chartData.title",
+									"                },",
+									"                scales: {",
+									"                    yAxes: [{",
+									"                        ticks: {",
+									"                            beginAtZero: true",
+									"                        }",
+									"                    }]",
+									"                }",
+									"            }",
+									"        });",
+									"    });",
+									"</script>",
+									"`;",
+									"",
+									"function constructVisualizerPayload() {",
+									"    var responseData;",
+									"",
+									"    try {",
+									"        responseData = pm.response.json();",
+									"    } catch (error) {",
+									"        return {",
+									"            response: {",
+									"                chartable: false,",
+									"                message: \"The response is not valid JSON.\"",
+									"            }",
+									"        };",
+									"    }",
+									"",
+									"    var labels = [];",
+									"    var values = [];",
+									"    var dataObject = responseData && responseData.data;",
+									"",
+									"    if (dataObject && typeof dataObject === \"object\" && !Array.isArray(dataObject)) {",
+									"        Object.keys(dataObject).forEach(function (key) {",
+									"            var value = dataObject[key];",
+									"",
+									"            if (typeof value === \"number\" && isFinite(value)) {",
+									"                labels.push(key);",
+									"                values.push(value);",
+									"            }",
+									"        });",
+									"    }",
+									"",
+									"    if (labels.length === 0) {",
+									"        return {",
+									"            response: {",
+									"                chartable: false,",
+									"                message: \"No numeric response fields were found to chart.\"",
+									"            }",
+									"        };",
+									"    }",
+									"",
+									"    return {",
+									"        response: {",
+									"            chartable: true,",
+									"            chartType: \"bar\",",
+									"            title: \"Numeric Response Data\",",
+									"            datasetLabel: \"Value\",",
+									"            labels: labels,",
+									"            values: values",
+									"        }",
+									"    };",
+									"}",
+									"",
+									"pm.visualizer.set(template, constructVisualizerPayload());"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
 					"request": {
 						"method": "POST",
 						"header": [],
@@ -192,39 +329,14 @@
 			"item": [
 				{
 					"name": "Listar reservas",
-					"protocolProfileBehavior": {
-						"disableBodyPruning": true
-					},
 					"request": {
 						"method": "GET",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
+						"header": [],
 						"url": {
-							"raw": "http://localhost:3000/bookings",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings"
 							]
@@ -236,25 +348,12 @@
 					"name": "Listar una reserva",
 					"request": {
 						"method": "GET",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"url": {
-							"raw": "http://localhost:3000/bookings/1",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/1",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
 								"1"
@@ -267,21 +366,10 @@
 					"name": "Crear una reserva cliente",
 					"request": {
 						"method": "POST",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"trip_id\": 48,\n    \"cargo_description\": \"Transporte de material informático 2\",\n    \"volume_l\": 800,\n    \"weight_g\": 300000\n}",
+							"raw": "{\n    \"trip_id\": 1,\n    \"cargo_description\": \"Transporte de material informático 1\",\n    \"volume_l\": 500,\n    \"weight_g\": 25000\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -289,12 +377,10 @@
 							}
 						},
 						"url": {
-							"raw": "http://localhost:3000/bookings",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings"
 							]
@@ -306,18 +392,7 @@
 					"name": "Modificar una reserva cliente",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"body": {
 							"mode": "raw",
 							"raw": "{\n    \"cargo_description\": \"Transporte de material informático 2\",\n    \"volume_l\": 750,\n    \"weight_g\": 30000\n}",
@@ -328,12 +403,10 @@
 							}
 						},
 						"url": {
-							"raw": "http://localhost:3000/bookings/5",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/5",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
 								"5"
@@ -346,28 +419,15 @@
 					"name": "Confirmar una reserva transportista",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "3",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "carrier",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"url": {
-							"raw": "http://localhost:3000/bookings/41/confirm",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/5/confirm",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
-								"41",
+								"5",
 								"confirm"
 							]
 						}
@@ -378,25 +438,21 @@
 					"name": "Cancelar una reserva cliente",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "5",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "client",
-								"type": "text"
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"cancel_description\": \"Ya no necesito realizar este envío.\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
 							}
-						],
+						},
 						"url": {
-							"raw": "http://localhost:3000/bookings/5/cancel",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/5/cancel",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
 								"5",
@@ -410,18 +466,7 @@
 					"name": "Rechazar una reserva transportista",
 					"request": {
 						"method": "PATCH",
-						"header": [
-							{
-								"key": "x-user-id",
-								"value": "2",
-								"type": "text"
-							},
-							{
-								"key": "x-user-role",
-								"value": "carrier",
-								"type": "text"
-							}
-						],
+						"header": [],
 						"body": {
 							"mode": "raw",
 							"raw": "",
@@ -432,12 +477,10 @@
 							}
 						},
 						"url": {
-							"raw": "http://localhost:3000/bookings/6/reject",
-							"protocol": "http",
+							"raw": "{{baseUrl}}/bookings/6/reject",
 							"host": [
-								"localhost"
+								"{{baseUrl}}"
 							],
-							"port": "3000",
 							"path": [
 								"bookings",
 								"6",
@@ -571,7 +614,7 @@
 								"header": [],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Polígono industrial de Bolueta, Bilbao\",\n    \"delivery_point\": \"Centro logístico de Villaverde, Madrid\",\n    \"departure_at\": \"2027-01-20T08:00:00+01:00\",\n    \"arrival_at\": \"2027-01-20T13:30:00+01:00\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
+									"raw": "{\n    \"origin_id\": 1057,\n    \"destination_id\": 4455,\n    \"pickup_point\": \"Polígono industrial de Bolueta, Bilbao\",\n    \"delivery_point\": \"Centro logístico de Villaverde, Madrid\",\n    \"departure_at\": \"2027-01-25T07:00:00.000Z\",\n    \"arrival_at\": \"2027-01-25T12:30:00.000Z\",\n    \"capacity_l\": 2500,\n    \"capacity_g\": 1200000,\n    \"price_per_m3_cents\": 3500,\n    \"min_price_cents\": 1500\n}",
 									"options": {
 										"raw": {
 											"language": "json"
@@ -1633,6 +1676,1056 @@
 									"path": [
 										"trips",
 										"48"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Cancelación de viajes",
+					"item": [
+						{
+							"name": "Pruebas de error",
+							"item": [
+								{
+									"name": "Cancelar sin autenticación (401)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar como cliente (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar como transportista no verificado (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar con id inválido (400)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/abc/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"abc",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar un viaje inexistente (404)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"cancel_description\": \"Avería en el vehículo\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/999999/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"999999",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar un viaje de otro transportista (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"cancel_description\": \"Avería en el vehículo\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/2/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"2",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar un viaje en tránsito (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"cancel_description\": \"Avería en el vehículo\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/75/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"75",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar un viaje completado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"cancel_description\": \"Avería en el vehículo\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/76/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"76",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Cancelar un viaje ya cancelado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "raw",
+											"raw": "{\n    \"cancel_description\": \"Cambio de planificación del transportista\"\n}",
+											"options": {
+												"raw": {
+													"language": "json"
+												}
+											}
+										},
+										"url": {
+											"raw": "{{baseUrl}}/trips/27/cancel",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"27",
+												"cancel"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Validación del motivo de cancelación",
+							"item": [
+								{
+									"name": "Pruebas de error",
+									"item": [
+										{
+											"name": "Cancelar sin motivo (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con id inválido (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": \"Avería en el vehículo\"\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/abc/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"abc",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo nulo (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": null\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo numérico (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": null\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo booleano (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": true\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo de tipo array (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": [\"Avería en el vehículo\"]\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo vacío (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": \"\"\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "Cancelar con motivo formado por espacios (400)",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "raw",
+													"raw": "{\n    \"cancel_description\": \"     \"\n}",
+													"options": {
+														"raw": {
+															"language": "json"
+														}
+													}
+												},
+												"url": {
+													"raw": "{{baseUrl}}/trips/27/cancel",
+													"host": [
+														"{{baseUrl}}"
+													],
+													"path": [
+														"trips",
+														"27",
+														"cancel"
+													]
+												}
+											},
+											"response": []
+										}
+									]
+								}
+							]
+						},
+						{
+							"name": "Cancelar viaje sin reservas con motivo (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"cancel_description\": \"   Avería en el vehículo   \"\n}\n",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/trips/27/cancel",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"27",
+										"cancel"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Cancelar un viaje cuya salida ya ha pasado (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"cancel_description\": \"El viaje no pudo realizarse por una avería\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/trips/248/cancel",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"248",
+										"cancel"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Cancelar viaje con reservas y motivo (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"cancel_description\": \"El transportista no puede realizar el viaje por motivos personales\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/trips/247/cancel",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"247",
+										"cancel"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Inicio de viajes",
+					"item": [
+						{
+							"name": "Pruebas de error",
+							"item": [
+								{
+									"name": "Viaje ya iniciado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar sin autenticación (401)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje como cliente (403)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje como transportista no verificado (403)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Id de viaje inválido (400)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/abc/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"abc",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Viaje inexistente (404)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/999999/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"999999",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje de otro transportista (403)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/2/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"2",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje cancelado (409)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/77/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"77",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje completado (409)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/76/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"76",
+												"start"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Iniciar viaje con reservas (200)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/start",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"start"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Iniciar viaje sin reservas antes de la salida prevista (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/95/start",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"95",
+										"start"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Iniciar viaje después de la salida prevista con reservas (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/96/start",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"96",
+										"start"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Finalización de viajes",
+					"item": [
+						{
+							"name": "Pruebas de error",
+							"item": [
+								{
+									"name": "Finalizar viaje ya completado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/48/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"48",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje como cliente (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/95/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"95",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje como transportista no verificado (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/95/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"95",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje con identificador inválido (400)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/abc/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"abc",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje inexistente (404)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/999999/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"999999",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje de otro transportista (403)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/2/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"2",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje cancelado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/77/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"77",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje publicado (409)",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/1/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"1",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Finalizar viaje sin autenticación (401)",
+									"request": {
+										"auth": {
+											"type": "noauth"
+										},
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/trips/95/complete",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"trips",
+												"95",
+												"complete"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Finalizar viaje con reservas (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/48/complete",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"48",
+										"complete"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Finalizar viaje sin reservas antes de la llegada prevista (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/95/complete",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"95",
+										"complete"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Finalizar viaje después de la llegada prevista con reservas (200)",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/trips/96/complete",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"trips",
+										"96",
+										"complete"
 									]
 								}
 							},
