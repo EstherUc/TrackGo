@@ -20,23 +20,80 @@ import { matchedData } from "express-validator";
 
 
 
+// ---------------------- FUNCIONES AUXILIARES -------------------- //
+
+// Obtener y comprobar el id del usuario autenticado
+function getAuthenticatedUserId(req: Request): number {
+
+    const userId = req.user?.id;
+
+    if (typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0) {
+        throw new HttpError(401, "No autorizado");
+    }
+
+    return userId;
+}
+
+// Preparar los filtros validados y convertirlos a los tipos del servicio
+function prepareMyTripsFilters(query: MyTripsQuery): Partial<MyTripsFilters> {
+
+    // Separar los campos que necesitan una conversión
+    const {
+        origin_id,
+        destination_id,
+        departure_from,
+        departure_to,
+        upcoming,
+        page,
+        limit,
+        ...remainingFilters
+    } = query;
+
+    // Conservar los filtros que no necesitan conversión
+    const filters: Partial<MyTripsFilters> = { ...remainingFilters };
+
+    if (origin_id !== undefined) {
+        filters.origin_id = Number(origin_id);
+    }
+
+    if (destination_id !== undefined) {
+        filters.destination_id = Number(destination_id);
+    }
+
+    if (departure_from !== undefined) {
+        filters.departure_from = new Date(departure_from);
+    }
+
+    if (departure_to !== undefined) {
+        filters.departure_to = new Date(departure_to);
+    }
+
+    if (upcoming !== undefined) {
+        filters.upcoming = upcoming === "true";
+    }
+
+    if (page !== undefined) {
+        filters.page = Number(page);
+    }
+
+    if (limit !== undefined) {
+        filters.limit = Number(limit);
+    }
+
+    return filters;
+}
+
+
 
 // ---------------------- PUBLICAR VIAJE -------------------- //
 
 const publishTripController: RequestHandler = async (req, res) => {
 
-    const userId = req.user?.id; // Obtener el identificador del usuario autenticado
+    const carrierId = getAuthenticatedUserId(req); // Obtener y comprobar el id del usuario autenticado
+    const body = matchedData<CreateTripBody>(req, { locations: ["body"] }); // Obtener los datos previamente validados
+    const trip = await publishTrip(body, carrierId); // Publicar el viaje mediante el servicio
 
-    // Comprobar que existe un identificador de usuario válido
-    if ( typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0 ) {
-        throw new HttpError(401, "No autorizado");
-    }
-
-    const body: CreateTripBody = req.body; // Obtener los datos previamente validados
-    const trip = await publishTrip(body, userId); // Publicar el viaje mediante el servicio
-
-    // Devolver el viaje creado
-    res.status(201).json({ data: trip });
+    res.status(201).json({ data: trip });// Devolver el viaje creado
 };
 
 
@@ -45,58 +102,12 @@ const publishTripController: RequestHandler = async (req, res) => {
 //Consultar los viajes del transportista 
 const getMyTripsController: RequestHandler = async (req, res) => {
 
-    const userId = req.user?.id; // Obtener el identificador del usuario autenticado
-
-    // Comprobar que existe un identificador de usuario válido
-    if ( typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0 ) {
-        throw new HttpError(401, "No autorizado");
-    }
+    const carrierId = getAuthenticatedUserId(req); // Obtener y comprobar el id del usuario autenticado
 
     const query = matchedData<MyTripsQuery>(req, { locations: ["query"]}); // Recuperar únicamente los parámetros de consulta validados
-    const filters: Partial<MyTripsFilters> = {}; // Preparar los filtros que necesita el servicio
+    const filters = prepareMyTripsFilters(query);
 
-    // Incorporar los filtros recibidos y convertir sus tipos
-    if(query.status !== undefined){
-        filters.status = query.status;
-    }
-
-    if (query.origin_id !== undefined) {
-        filters.origin_id = Number(query.origin_id);
-    }
-
-    if (query.destination_id !== undefined) {
-        filters.destination_id = Number(query.destination_id);
-    }
-
-    if (query.departure_from !== undefined) {
-        filters.departure_from = new Date(query.departure_from);
-    }
-
-    if (query.departure_to !== undefined) {
-        filters.departure_to = new Date(query.departure_to);
-    }
-
-    if (query.upcoming !== undefined) {
-        filters.upcoming = query.upcoming === "true";
-    }
-
-    if (query.page !== undefined) {
-        filters.page = Number(query.page);
-    }
-
-    if (query.limit !== undefined) {
-        filters.limit = Number(query.limit);
-    }
-
-    if (query.sort_by !== undefined) {
-        filters.sort_by = query.sort_by;
-    }
-
-    if (query.sort_order !== undefined) {
-        filters.sort_order = query.sort_order;
-    }
-
-    const result = await getMyTrips(userId, filters);
+    const result = await getMyTrips(carrierId, filters);
     res.status(200).json(result);
 
 }
@@ -107,16 +118,11 @@ const getMyTripsController: RequestHandler = async (req, res) => {
 //Editar un viaje del transportista 
 const updateTripController: RequestHandler = async (req, res) => {
 
-    const userId = req.user?.id; //Obtener el id del usuario autenticado
-
-    //Comprobar que existe un id de usuario 
-    if(typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0){
-        throw new HttpError(401, "No autorizado");
-    }
+    const carrierId = getAuthenticatedUserId(req); // Obtener y comprobar el id del usuario autenticado
 
     const tripId = Number(req.params.id); // Obtener el id del viaje (previamente validado)
     const body = matchedData<UpdateTripBody>(req, {locations: ["body"]}); // Recuperar solo los campos del body (previamente validados)
-    const result = await updateTrip(tripId, body, userId); // Actualizar el viaje (mediante el servicio)
+    const result = await updateTrip(tripId, body, carrierId); // Actualizar el viaje (mediante el servicio)
 
     // Comprobar si la edición requiere confirmar el rechazo de solicitudes
     if ("requires_confirmation" in result) {
@@ -156,12 +162,7 @@ const cancelTripController: RequestHandler = async (req, res) => {
 //Iniciar un viaje del transportista
 const startTripController: RequestHandler = async (req, res) => {
 
-    const carrierId = req.user?.id; // Obtener el id del usuario autenticado
-
-    //Comprobar que existe un identrificador de usuario válido
-    if( typeof carrierId !== "number" || !Number.isInteger(carrierId) || carrierId <= 0){
-        throw new HttpError(401,"No autorizado");
-    }
+    const carrierId = getAuthenticatedUserId(req); // Obtener y comprobar el id del usuario autenticado
 
     const tripId = Number(req.params.id); // Obtener el id del viaje (previamente validado)
     const trip = await startTrip(tripId, carrierId); // Iniciar el viaje mediante el servicio
@@ -174,12 +175,7 @@ const startTripController: RequestHandler = async (req, res) => {
 //Finalizar un viaje del transportista
 const completeTripController: RequestHandler = async (req, res) => {
 
-    const carrierId = req.user?.id; // Obtener el id del usuario autenticado
-
-    //Comprobar que existe un identificador autenticado y verificado
-    if(typeof carrierId !== "number" || !Number.isInteger(carrierId) || carrierId <= 0){
-        throw new HttpError(401, "No autorizado");
-    }
+    const carrierId = getAuthenticatedUserId(req); // Obtener y comprobar el id del usuario autenticado
 
     const tripId = Number(req.params.id); // Obtener el id del viaje (previamente validado)
     const trip = await completeTrip(tripId, carrierId); //Finalizar el viaje mediante el servicio
