@@ -3,6 +3,7 @@ import locationRouter from "./location.routes.ts";
 import bookingRouter from "./booking.routes.ts";
 import AuthRouter from "./auth.routes.ts"; 
 import tripRouter from "./trip.routes.ts";
+import tripSearchRouter from "./trip-search.routes.ts";
 import adminRouter from "./admin.routes.ts";
 
 
@@ -26,6 +27,7 @@ router.use("/auth", AuthRouter);
 
 // Publicación y gestión de viajes
 router.use("/trips", tripRouter);
+router.use("/trips", tripSearchRouter);
 
 
 // Administración de transportistas
