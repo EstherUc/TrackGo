@@ -1,4 +1,4 @@
-import { Trip, User, Location } from "../models/models.ts";
+import { Trip, Location } from "../models/models.ts";
 import type { TripStatus } from "../models/trip.model.ts";
 import type { CreateTripData, MyTripsFilters, UpdateTripData } from "../types/trip.types.ts"; // para crear el viaje
 import type { InferAttributes, Transaction, WhereOptions, OrderItem } from "sequelize";
@@ -12,18 +12,6 @@ async function createTrip(data: CreateTripData, transaction?: Transaction){
 
     // Insertar el viaje en la tabla trips
     return await Trip.create(data, { transaction });
-}
-
-
-// ---------------------- CONSULTAR USUARIO -------------------- //
-
-// BUSCAR usuario por ID. (Obtener los datos del usuario que quiere publicar un viaje)
-async function findTripPublisherById( userId: number, transaction?: Transaction){
-
-    return await User.findByPk(userId, {
-        attributes: ["id", "role", "verification_status"],  //utilizamos attributes porque no necesitamos recuperar todos los datos
-        transaction
-    });
 }
 
 
@@ -189,7 +177,6 @@ async function updateTripStatus(trip: Trip, status: TripStatus, transaction: Tra
 
 export {
     createTrip,
-    findTripPublisherById,
     findMyTrips,
     findTripByIdForUpdate,
     updateTrip,

@@ -1,6 +1,5 @@
 import {
     createTrip,
-    findTripPublisherById,
     findMyTrips,
     findTripByIdForUpdate,
     updateTrip as updateTripInRepository,
@@ -37,32 +36,6 @@ import connection from "../config/db.ts";
 // ---------------------- PERMISOS DE PUBLICACIÓN -------------------- //
 
 
-// ---------------------- PERMISOS DEL TRANSPORTISTA -------------------- //
-
-// Comprobar que el usuario es un transportista verificado
-async function checkVerifiedCarrier( userId: number, action: "publicar" | "editar", transaction?: Transaction) {
-
-    const user = await findTripPublisherById(userId, transaction); // Recuperar los datos del usuario
-
-    // Comprobar que el usuario existe
-    if (!user) {
-        throw new HttpError(401, "El usuario no existe");
-    }
-
-    // Comprobar que el usuario es transportista
-    if (user.role !== "carrier") {
-        throw new HttpError( 403, `Solo los transportistas pueden ${action} viajes`);
-    }
-
-    // Comprobar que el transportista está verificado
-    if (user.verification_status !== "verified") {
-        throw new HttpError( 403, `El transportista debe estar verificado para ${action} viajes`);
-    }
-
-    
-    return user.id; // Devolver el id del transportista autorizado
-}
-
 
 // ---------------------- VALIDACIÓN DE FECHAS -------------------- //
 
@@ -89,10 +62,8 @@ function checkTripDates(departureAt: Date, arrivalAt: Date) {
 
 // ---------------------- PUBLICAR VIAJE -------------------- //
 
-// Publicar un viaje aplicando las reglas de negocio
-async function publishTrip(body: CreateTripBody, userId: number, transaction?: Transaction) {
-    
-    const carrierId = await checkVerifiedCarrier(userId, "publicar", transaction); // comprobar permisos y obtener id transportista autorizado
+// Publicar un viaje del transportista autenticado y verificado
+async function publishTrip(body: CreateTripBody, carrierId: number, transaction?: Transaction) {
 
     //convertir las fechas recibidas del body en obj Date
     const departureAt = new Date(body.departure_at);
@@ -123,17 +94,7 @@ async function publishTrip(body: CreateTripBody, userId: number, transaction?: T
 // ---------------------- CONSULTAR MIS VIAJES -------------------- //
 
 //Consultar los viajes propios de un transportista
-async function getMyTrips(userId: number, filters: Partial<MyTripsFilters> = {}){
-    
-    const user = await findTripPublisherById(userId); // Recuperar los datos del usuario
-
-    if(!user){
-        throw new HttpError(401, "El usuario no existe");
-    }
-
-    if(user.role !== "carrier"){
-        throw new HttpError(403, "Solo los transportistas pueden consultar sus propios viajes");
-    }
+async function getMyTrips(carrierId: number, filters: Partial<MyTripsFilters> = {}) {
 
     // ---------------------- REGLAS DE LOS FILTROS -------------------- //
 
@@ -171,7 +132,7 @@ async function getMyTrips(userId: number, filters: Partial<MyTripsFilters> = {})
      // ---------------------- CONSULTAR VIAJES -------------------- //
 
     //Obtener los viajes de la página solicitada y el total de resultados
-    const { rows, count } = await findMyTrips(user.id, queryFilters);
+    const { rows, count } = await findMyTrips(carrierId, queryFilters);
 
 
     // ---------------------- RESPUESTA PAGINADA -------------------- //
@@ -194,11 +155,9 @@ async function getMyTrips(userId: number, filters: Partial<MyTripsFilters> = {})
 // ---------------------- EDICIÓN DE VIAJES -------------------- //
 
 // Recuperar y bloquear un viaje comprobando que puede editarse
-async function getEditableTrip(tripId: number, userId: number, transaction: Transaction) {
+async function getEditableTrip(tripId: number, carrierId: number, transaction: Transaction) {
 
-    
-    const carrierId = await checkVerifiedCarrier(userId, "editar", transaction); // Comprobar los permisos del transportista   
-    const trip = await findTripByIdForUpdate(tripId, transaction ); // Recuperar el viaje y bloquear su fila
+    const trip = await findTripByIdForUpdate(tripId, transaction); // Recuperar el viaje y bloquear su fila
 
     // Comprobar que el viaje existe
     if (!trip) {
@@ -344,12 +303,12 @@ function hasRouteChanges(data: UpdateTripData): boolean {
 // ---------------------- ACTUALIZAR VIAJE -------------------- //
 
 // Editar/actualizar un viaje 
-async function updateTrip(tripId: number, body: UpdateTripBody, userId: number): Promise<UpdateTripResult> {
+async function updateTrip(tripId: number, body: UpdateTripBody, carrierId: number): Promise<UpdateTripResult> {
 
-    //Iniciamos transacción
+    // Iniciar transacción
     const result = await connection.transaction(async (transaction): Promise<UpdateTripResult> => {
 
-        const trip = await getEditableTrip(tripId, userId, transaction); //Recuperar y bloquear el viaje (comprobando los permisos)
+        const trip = await getEditableTrip(tripId, carrierId, transaction); //Recuperar y bloquear el viaje (comprobando los permisos)
         const data = prepareTripUpdate(trip, body); //Preparar solo los campos que realmente han cambiado
         const warnings: UpdateTripWarning[] = []; //Array para guardar los posibles avisos generados durante la edición
 
