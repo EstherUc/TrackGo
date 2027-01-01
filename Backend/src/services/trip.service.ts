@@ -35,10 +35,6 @@ import connection from "../config/db.ts";
 
 
 
-// ---------------------- PERMISOS DE PUBLICACIÓN -------------------- //
-
-
-
 // ---------------------- VALIDACIÓN DE FECHAS -------------------- //
 
 // Comprobar que las fechas del viaje son válidas

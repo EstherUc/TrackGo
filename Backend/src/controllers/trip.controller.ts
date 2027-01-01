@@ -2,7 +2,6 @@ import type { Request, RequestHandler } from "express";
 import type {
     CreateTripBody,
     MyTripsFilters,
-    MyTripsQuery,
     UpdateTripBody,
     CancelTripBody
 } from "../types/trip.types.ts";
@@ -34,56 +33,6 @@ function getAuthenticatedUserId(req: Request): number {
     return userId;
 }
 
-// Preparar los filtros validados y convertirlos a los tipos del servicio
-function prepareMyTripsFilters(query: MyTripsQuery): Partial<MyTripsFilters> {
-
-    // Separar los campos que necesitan una conversión
-    const {
-        origin_id,
-        destination_id,
-        departure_from,
-        departure_to,
-        upcoming,
-        page,
-        limit,
-        ...remainingFilters
-    } = query;
-
-    // Conservar los filtros que no necesitan conversión
-    const filters: Partial<MyTripsFilters> = { ...remainingFilters };
-
-    if (origin_id !== undefined) {
-        filters.origin_id = Number(origin_id);
-    }
-
-    if (destination_id !== undefined) {
-        filters.destination_id = Number(destination_id);
-    }
-
-    if (departure_from !== undefined) {
-        filters.departure_from = new Date(departure_from);
-    }
-
-    if (departure_to !== undefined) {
-        filters.departure_to = new Date(departure_to);
-    }
-
-    if (upcoming !== undefined) {
-        filters.upcoming = upcoming === "true";
-    }
-
-    if (page !== undefined) {
-        filters.page = Number(page);
-    }
-
-    if (limit !== undefined) {
-        filters.limit = Number(limit);
-    }
-
-    return filters;
-}
-
-
 
 // ---------------------- PUBLICAR VIAJE -------------------- //
 
@@ -104,8 +53,7 @@ const getMyTripsController: RequestHandler = async (req, res) => {
 
     const carrierId = getAuthenticatedUserId(req); // Obtener y comprobar el id del usuario autenticado
 
-    const query = matchedData<MyTripsQuery>(req, { locations: ["query"]}); // Recuperar únicamente los parámetros de consulta validados
-    const filters = prepareMyTripsFilters(query);
+    const filters = matchedData<Partial<MyTripsFilters>>(req, { locations: ["query"] }); // Recuperar los filtros validados y convertidos
 
     const result = await getMyTrips(carrierId, filters);
     res.status(200).json(result);
