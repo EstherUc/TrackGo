@@ -460,6 +460,39 @@ async function updateTrip(tripId: number, body: UpdateTripBody, carrierId: numbe
 
 // ---------------------- GESTIÓN DEL ESTADO DE LOS VIAJES -------------------- //
 
+// Definir las transiciones permitidas y sus datos específicos
+type TripTransition =
+    | { status: "cancelled"; cancelDescription: string }
+    | { status: "in_transit" | "completed" };
+
+
+// Configuración de las transiciones de estado de los viajes
+const tripTransitions = {
+
+    cancelled: {
+        requiredStatus: "published",
+        errorMessage: "Solo se pueden cancelar viajes publicados",
+        updateBookings: (tripId: number, transaction: Transaction) =>
+            rejectBookingsByTripId(tripId, ["pending", "confirmed"], transaction)
+    },
+
+    in_transit: {
+        requiredStatus: "published",
+        errorMessage: "Solo se pueden iniciar viajes publicados",
+        updateBookings: (tripId: number, transaction: Transaction) =>
+            startTripBookings(tripId, transaction)
+    },
+
+    completed: {
+        requiredStatus: "in_transit",
+        errorMessage: "Solo se pueden finalizar viajes en tránsito",
+        updateBookings: (tripId: number, transaction: Transaction) =>
+            completeTripBookings(tripId, transaction)
+    }
+
+} as const; // as const permite conservar los valores literales y evita modificar accidentalmente la configuración desde TypeScript
+
+
 //Recuperar y bloquear un viaje comprobando que pertenece al transportista
 async function getOwnedTripForUpdate(tripId: number, carrierId: number, transaction: Transaction) {
     
@@ -476,87 +509,74 @@ async function getOwnedTripForUpdate(tripId: number, carrierId: number, transact
     return trip;
 }
 
+
+// Gestionar una transición de estado del viaje y sus reservas
+async function transitionTripStatus(tripId: number, carrierId: number, transition: TripTransition) {
+
+    const config = tripTransitions[transition.status]; // Recuperar la configuración de la transición solicitada
+
+    // Actualizar el viaje y sus reservas dentro de una misma transacción
+    return await connection.transaction(async (transaction) => {
+
+        const trip = await getOwnedTripForUpdate(tripId, carrierId, transaction);
+
+        // Comprobar que el estado actual permite realizar la transición
+        if (trip.status !== config.requiredStatus) {
+            throw new HttpError(409, config.errorMessage);
+        }
+
+        await config.updateBookings(tripId, transaction); // Actualizar las reservas según la transición solicitada
+
+        // Guardar también el motivo cuando se cancela el viaje
+        if (transition.status === "cancelled") {
+            return await updateTripStatus( trip, transition.status, transaction, transition.cancelDescription);
+        }
+
+        return await updateTripStatus(trip, transition.status, transaction); // Actualizar el estado del viaje
+    });
+}
+
+
 // ---------------------- CANCELACIÓN DE VIAJES -------------------- //
 
 // Cancelar un viaje del transportista autenticado y verificado
-async function cancelTrip( tripId: number, carrierId: number, cancelDescription: string){
+async function cancelTrip(tripId: number, carrierId: number, cancelDescription: string) {
 
     // Comprobar que el motivo de cancelación es un texto
-    if(typeof cancelDescription !== "string"){
-        throw new HttpError( 400, "El motivo de la cancelación debe ser un texto");
+    if (typeof cancelDescription !== "string") {
+        throw new HttpError(400, "El motivo de la cancelación debe ser un texto");
     }
 
-    const description = cancelDescription.trim(); // Normalizar el motivo de cancelación
+    // Normalizar el motivo de cancelación
+    const description = cancelDescription.trim();
 
-    if(description.length === 0){
-        throw new HttpError( 400, "Debes introducir un motivo de la cancelación");
+    if (description.length === 0) {
+        throw new HttpError(400, "Debes introducir un motivo de la cancelación");
     }
 
-    // Iniciar transacción para cancelar el viaje y rechazar sus reservas
-    const result = await connection.transaction(async (transaction) => {
-
-        const trip = await getOwnedTripForUpdate( tripId, carrierId,transaction );
-
-        if(trip.status !== "published"){
-            throw new HttpError( 409, "Solo se pueden cancelar viajes publicados");
-        }
-
-        await rejectBookingsByTripId(tripId, ["pending", "confirmed"], transaction ); // Rechazar las reservas pendientes y confirmadas del viaje
-        const cancelledTrip = await updateTripStatus( trip, "cancelled", transaction, description); // Actualizar conjuntamente el estado y el motivo de cancelación
-
-        return cancelledTrip;
-    });
-
-    return result; // Devolver el viaje una vez finalizada correctamente la transacción
+    return await transitionTripStatus(tripId, carrierId, { status: "cancelled", cancelDescription: description });
 }
 
 
 // ---------------------- INICIO DE VIAJES -------------------- //
 
 // Iniciar un viaje del transportista (autenticado y verificado)
-async function startTrip(tripId: number, carrierId: number){
+async function startTrip(tripId: number, carrierId: number) {
 
-    // Iniciar una transacción para actualizar el viaje y sus reservas
-    const result = await connection.transaction(async (transaction) => {
-
-        const trip = await getOwnedTripForUpdate(tripId, carrierId, transaction); // Recuperar y bloquear el viaje (comprobando que pertene al transportista)
-
-        if(trip.status !== "published"){
-            throw new HttpError(409, "Solo se pueden iniciar viajes publicados");
-        }
-
-        await startTripBookings(tripId,transaction); // Rechazar las reservas pendientes y pasar las confirmadas a en tránsito
-        const startedTrip = await updateTripStatus(trip, "in_transit", transaction); // Actualizar el estado del viaje
-
-        return startedTrip;
+    return await transitionTripStatus(tripId, carrierId, {
+        status: "in_transit"
     });
-
-    return result;
 }
 
 
 // ---------------------- FINALIZACIÓN DE VIAJES -------------------- //
 
 // Finalizar un viaje del transportista (autenticado y verificado)
-async function completeTrip(tripId: number, carrierId: number){
+async function completeTrip(tripId: number, carrierId: number) {
 
-    const result = await connection.transaction( async (transaction) =>{
-
-        const trip = await getOwnedTripForUpdate(tripId,carrierId,transaction); //Recuperar y bloquear el viaje (comprobando que pertenece al transportista)
-
-        if (trip.status !== "in_transit"){
-            throw new HttpError(409, "Solo se pueden finalizar viajes en tránsito");
-        }
-
-        await completeTripBookings(tripId, transaction); // Pasar las reservas en tránsito a entregadas
-        const completedTrip = await updateTripStatus(trip,"completed",transaction); // Actualizar el estado del viaje
-
-        return completedTrip;
-
-    });
-
-    return result;
+    return await transitionTripStatus(tripId, carrierId, { status: "completed" });
 }
+
 
 
 export{
