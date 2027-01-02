@@ -1,7 +1,16 @@
 import { Trip, User, Location } from "../models/models.ts";
 import type { TripSearchFilters } from "../types/trip-search.types.ts";
 import type { InferAttributes, OrderItem, WhereOptions } from "sequelize";
-import { Op } from "sequelize";
+import { Op, literal } from "sequelize";
+
+
+// Estados de reserva que consumen capacidad (P3-RN17).
+// Son los mismos que usa getCommittedCapacityByTripId de Bookings. Esa función calcula
+// la capacidad comprometida de un solo viaje y exige una transacción, por lo que no sirve
+// para filtrar la búsqueda en la base de datos. La lista no está exportada por Bookings.
+type SqlLiteral = ReturnType<typeof literal>;
+
+const CAPACITY_CONSUMING_BOOKING_STATUSES = ["confirmed", "in_transit", "delivered"] as const;
 
 
 // Campos públicos del viaje que devuelve el buscador
@@ -19,6 +28,39 @@ const PUBLIC_TRIP_ATTRIBUTES = [
 ];
 
 
+// ---------------------- CAPACIDAD DISPONIBLE (P1-05) -------------------- //
+
+// Subconsulta correlacionada con la capacidad comprometida del viaje:
+// suma el volumen o el peso de sus reservas que consumen capacidad (0 si no hay ninguna).
+function buildCommittedCapacitySql(column: "volume_l" | "weight_g"): string {
+
+    const statuses = CAPACITY_CONSUMING_BOOKING_STATUSES
+        .map((status) => "'" + status + "'")
+        .join(", ");
+
+    return 'COALESCE((SELECT SUM("committed_bookings"."' + column + '") FROM "bookings" AS "committed_bookings"' +
+        ' WHERE "committed_bookings"."trip_id" = "Trip"."id"' +
+        ' AND "committed_bookings"."status" IN (' + statuses + ')), 0)';
+}
+
+
+// Condición: capacidad disponible (ofrecida − comprometida) mayor o igual que el mínimo pedido.
+function buildAvailableCapacityCondition(
+    tripColumn: "capacity_l" | "capacity_g",
+    bookingColumn: "volume_l" | "weight_g",
+    minimum: number
+): SqlLiteral {
+
+    if (!Number.isSafeInteger(minimum) || minimum < 1) {
+        throw new Error("El mínimo de capacidad disponible debe ser un entero positivo");
+    }
+
+    return literal(
+        '("Trip"."' + tripColumn + '" - ' + buildCommittedCapacitySql(bookingColumn) + ') >= ' + minimum
+    );
+}
+
+
 // ---------------------- CONDICIONES DE BÚSQUEDA -------------------- //
 
 // Preparar las condiciones de la búsqueda pública.
@@ -26,10 +68,10 @@ const PUBLIC_TRIP_ATTRIBUTES = [
 function buildPublicTripSearchConditions(
     filters: TripSearchFilters,
     now: Date
-): WhereOptions<InferAttributes<Trip>>[] {
+): (WhereOptions<InferAttributes<Trip>> | SqlLiteral)[] {
 
     // Solo viajes publicados cuya salida todavía no ha llegado
-    const conditions: WhereOptions<InferAttributes<Trip>>[] = [
+    const conditions: (WhereOptions<InferAttributes<Trip>> | SqlLiteral)[] = [
         { status: "published" },
         { departure_at: { [Op.gt]: now } }
     ];
@@ -52,6 +94,16 @@ function buildPublicTripSearchConditions(
     // Filtrar por fecha máxima de salida
     if (filters.departure_to !== undefined) {
         conditions.push({ departure_at: { [Op.lte]: filters.departure_to } });
+    }
+
+    // Filtrar por volumen mínimo disponible (P1-05)
+    if (filters.min_volume_l !== undefined) {
+        conditions.push(buildAvailableCapacityCondition("capacity_l", "volume_l", filters.min_volume_l));
+    }
+
+    // Filtrar por peso mínimo disponible (P1-05)
+    if (filters.min_weight_g !== undefined) {
+        conditions.push(buildAvailableCapacityCondition("capacity_g", "weight_g", filters.min_weight_g));
     }
 
     return conditions;

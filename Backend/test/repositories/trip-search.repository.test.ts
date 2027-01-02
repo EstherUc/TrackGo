@@ -287,3 +287,172 @@ describe("findPublicTrips: datos devueltos", () => {
     });
 
 });
+
+// ---------------------- FILTROS DE CAPACIDAD DISPONIBLE (P1-05) -------------------- //
+
+// Obtener el SQL de las condiciones literales añadidas a la búsqueda
+function getLiteralConditions(): string[] {
+
+    return getConditions()
+        .filter((condition) => typeof (condition as { val?: unknown }).val === "string")
+        .map((condition) => (condition as { val: string }).val);
+}
+
+
+// SQL esperado de la capacidad comprometida de un viaje (reservas confirmed, in_transit y delivered)
+function committedSql(column: "volume_l" | "weight_g"): string {
+
+    return 'COALESCE((SELECT SUM("committed_bookings"."' + column + '") FROM "bookings" AS "committed_bookings"' +
+        ' WHERE "committed_bookings"."trip_id" = "Trip"."id"' +
+        ' AND "committed_bookings"."status" IN (\'confirmed\', \'in_transit\', \'delivered\')), 0)';
+}
+
+
+describe("findPublicTrips: filtros de capacidad disponible", () => {
+
+    it("no añade condiciones de capacidad si no se envían filtros de volumen ni de peso", async () => {
+
+        await findPublicTrips(defaultFilters);
+
+        expect(getConditions()).toHaveLength(2);
+        expect(getLiteralConditions()).toHaveLength(0);
+    });
+
+
+    it("filtra por volumen disponible: capacidad en litros menos el volumen comprometido", async () => {
+
+        await findPublicTrips({ ...defaultFilters, min_volume_l: 1500 });
+
+        expect(getLiteralConditions()).toEqual([
+            '("Trip"."capacity_l" - ' + committedSql("volume_l") + ') >= 1500'
+        ]);
+    });
+
+
+    it("filtra por peso disponible: capacidad en gramos menos el peso comprometido", async () => {
+
+        await findPublicTrips({ ...defaultFilters, min_weight_g: 250000 });
+
+        expect(getLiteralConditions()).toEqual([
+            '("Trip"."capacity_g" - ' + committedSql("weight_g") + ') >= 250000'
+        ]);
+    });
+
+
+    it("exige a la vez el volumen y el peso disponibles cuando se envían los dos filtros", async () => {
+
+        await findPublicTrips({ ...defaultFilters, min_volume_l: 1500, min_weight_g: 250000 });
+
+        expect(getLiteralConditions()).toEqual([
+            '("Trip"."capacity_l" - ' + committedSql("volume_l") + ') >= 1500',
+            '("Trip"."capacity_g" - ' + committedSql("weight_g") + ') >= 250000'
+        ]);
+    });
+
+
+    it("incluye el límite exacto: basta con que la capacidad disponible sea igual a la pedida", async () => {
+
+        await findPublicTrips({ ...defaultFilters, min_volume_l: 1 });
+
+        expect(getLiteralConditions()[0]).toMatch(/ >= 1$/);
+        expect(getLiteralConditions()[0]).not.toContain(" > 1");
+    });
+
+
+    it("solo descuenta reservas confirmadas, en tránsito o entregadas", async () => {
+
+        await findPublicTrips({ ...defaultFilters, min_volume_l: 10, min_weight_g: 10 });
+
+        for (const sql of getLiteralConditions()) {
+            expect(sql).toContain("IN ('confirmed', 'in_transit', 'delivered')");
+            for (const freeStatus of ["pending", "rejected", "cancelled"]) {
+                expect(sql).not.toContain("'" + freeStatus + "'");
+            }
+        }
+    });
+
+
+    it("combina los filtros de capacidad con los de origen, destino y fechas manteniendo la visibilidad pública", async () => {
+
+        const departureFrom = new Date("2027-01-15T00:00:00.000Z");
+
+        await findPublicTrips({
+            origin_id: 4215,
+            destination_id: 1120,
+            departure_from: departureFrom,
+            min_volume_l: 1500,
+            min_weight_g: 250000,
+            page: 1,
+            limit: 20
+        });
+
+        const conditions = getConditions();
+
+        expect(conditions).toHaveLength(7);
+        expect(conditions.slice(0, 5)).toEqual([
+            { status: "published" },
+            { departure_at: { [Op.gt]: NOW } },
+            { origin_id: 4215 },
+            { destination_id: 1120 },
+            { departure_at: { [Op.gte]: departureFrom } }
+        ]);
+        expect(getLiteralConditions()).toHaveLength(2);
+    });
+
+
+    it("mantiene el filtro, la ordenación y la paginación en la misma consulta a la base de datos", async () => {
+
+        await findPublicTrips({ ...defaultFilters, min_volume_l: 1500, page: 2, limit: 10 });
+
+        const options = getQueryOptions();
+
+        expect(findAndCountAllMock).toHaveBeenCalledTimes(1);
+        expect(options.where[Op.and]).toHaveLength(3);
+        expect(options.order).toEqual([
+            ["departure_at", "ASC"],
+            ["id", "ASC"]
+        ]);
+        expect(options.limit).toBe(10);
+        expect(options.offset).toBe(10);
+    });
+
+
+    it("no une las reservas a la consulta, para no duplicar viajes ni alterar el total", async () => {
+
+        await findPublicTrips({ ...defaultFilters, min_volume_l: 1500, min_weight_g: 250000 });
+
+        const include = getQueryOptions().include as { as: string }[];
+
+        expect(include.map((item) => item.as)).toEqual(["origin", "destination", "carrier"]);
+    });
+
+
+    it("devuelve el total calculado por la base de datos con el filtro de capacidad aplicado", async () => {
+
+        findAndCountAllMock.mockResolvedValue({ rows: [{ id: 3 }], count: 4 });
+
+        const result = await findPublicTrips({ ...defaultFilters, min_weight_g: 1000, page: 1, limit: 2 });
+
+        expect(result.count).toBe(4);
+    });
+
+
+    it("no cambia los campos devueltos al filtrar por capacidad", async () => {
+
+        await findPublicTrips({ ...defaultFilters, min_volume_l: 1500 });
+
+        expect(getQueryOptions().attributes).toEqual([
+            "id",
+            "pickup_point",
+            "delivery_point",
+            "departure_at",
+            "arrival_at",
+            "capacity_l",
+            "capacity_g",
+            "price_per_m3_cents",
+            "min_price_cents",
+            "status"
+        ]);
+    });
+
+});
