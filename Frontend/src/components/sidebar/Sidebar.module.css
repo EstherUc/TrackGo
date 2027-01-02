@@ -1,0 +1,449 @@
+.sidebar {
+    --bg: #101E3B;
+    --accent: #ED414F;
+    --text: #CBD5E1;
+    --hover: rgb(255 255 255 / 0.08);
+
+    position: sticky;
+    top: 0;
+    z-index: 10;
+
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+
+    width: 260px;
+    height: 100vh;
+    height: 100dvh;
+
+    padding: 24px 14px;
+    box-sizing: border-box;
+
+    background: linear-gradient(180deg, #101E3B, #0B1429);
+    color: #FFFFFF;
+
+    font-family: var(--font-family);
+
+    transition: width 0.25s ease;
+}
+
+.collapsed {
+    width: 78px;
+}
+
+.collapsed .logoContainer {
+    width: 44px;
+
+    padding: 5px;
+    margin: 0 auto;
+    border-radius: 10px;
+}
+
+/* CABECERA */
+
+
+
+
+.title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+.logoContainer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    height: 55px;
+    padding: 8px 14px;
+
+    background: #FFFFFF;
+    border-radius: 12px;
+    flex-shrink: 0;
+}
+
+.logo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* BOTÓN PLEGAR */
+
+.toggle {
+    position: absolute;
+    top: 26px;
+    right: -14px;
+
+    display: grid;
+    place-items: center;
+
+    width: 30px;
+    height: 30px;
+    padding: 0;
+
+    border: 1px solid rgb(255 255 255 / 0.2);
+    border-radius: 50%;
+
+    background: var(--bg);
+    color: #FFFFFF;
+
+    cursor: pointer;
+
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+    transition: background-color 0.2s ease;
+}
+
+.toggle:hover {
+    background: var(--color-primary-hover);
+}
+
+/* NAVEGACIÓN */
+
+.nav {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+/* ENLACES */
+/* NAVEGACIÓN */
+.link {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 15px;
+
+    padding: 14px 15px;
+
+    border-radius: 10px;
+
+    color: #CBD5E1;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+
+    transition:
+        background-color 0.25s ease,
+        color 0.25s ease,
+        transform 0.25s ease;
+}
+
+/* Efecto al pasar el ratón */
+.link:hover {
+    background: rgb(255 255 255 / 0.07);
+    color: #FFFFFF;
+}
+
+/* Enlace activo */
+.active,
+.active:hover {
+    background: rgb(237 65 79 / 0.10);
+    color: #FFFFFF;
+}
+
+/* Pequeño indicador rojo */
+.active::before {
+    content: "";
+
+    position: absolute;
+    left: 0;
+    top: 25%;
+    bottom: 25%;
+
+    width: 3px;
+
+    border-radius: 0 4px 4px 0;
+    background: #ED414F;
+}
+
+/* ICONOS */
+
+.icon {
+    display: grid;
+    place-items: center;
+
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+
+    font-size: 19px;
+}
+
+/* TEXTOS */
+
+.title,
+.label {
+    transition: opacity 0.2s ease;
+}
+
+.label {
+    font-size: 15px;
+}
+
+/* SIDEBAR PLEGADO */
+
+.collapsed .title,
+.collapsed .label {
+    opacity: 0;
+}
+
+/* ACCIONES INFERIORES */
+
+.logout {
+    margin-top: auto;
+    cursor: pointer;
+    width: 100%;
+
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    background: #FFFFFF;
+    color: var(--bg);
+    border: none;
+    border-radius: 10px;
+
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.logout:hover {
+    background: #E2E8F0;
+    color: var(--bg);
+}
+
+.logout:active {
+    transform: scale(0.98);
+}
+
+/* ACCIONES PÚBLICAS */
+
+.publicActions {
+    display: flex;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 20px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.publicActions a {
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    padding: 12px 6px;
+    font-size: 13px;
+    text-align: center;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+/* BOTÓN INICIAR SESIÓN */
+.publicActions a:first-child {
+    background: #FFFFFF;
+    color: var(--bg);
+    border: 1px solid #FFFFFF;
+}
+
+.publicActions a:first-child:hover {
+    background: #E2E8F0;
+    color: var(--bg);
+}
+
+/* BOTÓN REGISTRARSE */
+.publicActions a:last-child {
+    background: rgb(237 65 79 / 0.12);
+    color: #FFFFFF;
+    border: 1px solid rgb(237 65 79 / 0.45);
+}
+
+.publicActions a:last-child:hover {
+    background: rgb(237 65 79 / 0.22);
+    border-color: var(--accent);
+}
+
+/* BOTÓN REGISTRARSE */
+
+.publicActions a:last-child {
+    background: var(--accent);
+    color: #FFFFFF;
+}
+
+.publicActions a:last-child:hover {
+    background: var(--color-secondary-hover);
+}
+
+/* USUARIO */
+
+.saludo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+
+    padding: 16px 18px;
+    margin: 10px 8px 20px;
+
+    background: rgb(255 255 255 / 0.08);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    border-radius: 12px;
+
+    color: #FFFFFF;
+    overflow: hidden;
+}
+
+.saludo span {
+    font-size: 12px;
+    color: #CBD5E1;
+}
+
+.saludo strong {
+    font-size: 15px;
+    font-weight: 700;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* SIDEBAR PLEGADO */
+
+.collapsed .saludo {
+    align-items: center;
+    justify-content: center;
+
+    padding: 12px 0;
+    margin: 10px 8px 15px;
+}
+
+.collapsed .saludo span {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+/* ACCIONES PÚBLICAS CON SIDEBAR PLEGADO */
+
+.collapsed .publicActions {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.collapsed .publicActions a {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    gap: 0;
+
+
+    justify-content: center;
+    align-items: center;
+}
+
+/* DISEÑO PARA MÓVILES */
+@media (max-width: 640px) {
+
+    /* El Sidebar se convierte en una barra inferior */
+    .sidebar,
+    .sidebar.collapsed {
+        position: fixed;
+        top: auto;
+        bottom: 0;
+        left: 0;
+        z-index: 100;
+
+        width: 100%;
+        height: auto;
+
+        padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    }
+
+    /* Ocultamos el logo y el botón de plegar */
+    .header,
+    .toggle {
+        display: none;
+    }
+
+    /* Los enlaces principales se colocan en horizontal */
+    .nav {
+        flex-direction: row;
+        align-items: stretch;
+        gap: 2px;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+
+    /* Cada enlace ocupa una parte del espacio */
+    .link {
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+        gap: 5px;
+        min-width: 0;
+        padding: 9px 2px;
+        font-size: 12px;
+    }
+
+    /* En móvil siempre mostramos los textos */
+    .label,
+    .collapsed .label {
+        max-width: 100%;
+        opacity: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 11px;
+    }
+
+    /* Acciones públicas */
+    .publicActions {
+        margin-top: 6px;
+        padding-top: 0;
+        gap: 4px;
+    }
+
+    .publicActions a {
+        flex-direction: column;
+        gap: 5px;
+        padding: 9px 2px;
+        font-size: 11px;
+    }
+
+    /* Botón de cerrar sesión */
+    .logout {
+        margin-top: 6px;
+        padding: 9px;
+        justify-content: center;
+        font-size: 12px;
+    }
+
+    /* Ocultamos el saludo del usuario */
+    .saludo {
+        display: none;
+    }
+
+    /* Indicador del enlace activo */
+    .active::before {
+        top: 0;
+        bottom: auto;
+        left: 30%;
+        right: 30%;
+        width: auto;
+        height: 3px;
+        border-radius: 0 0 3px 3px;
+    }
+}

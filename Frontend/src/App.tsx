@@ -1,8 +1,10 @@
-import MyBookingsPage from "./pages/bookings/MyBookingsPage/MyBookingsPage";
+// import MyBookingsPage from "./pages/bookings/MyBookingsPage/MyBookingsPage";
+import Login from "./pages/Login/Login"
 
 function App() {
   return (
-    <MyBookingsPage/>
+    // <MyBookingsPage/>
+    <Login/>
   )
 }
 
