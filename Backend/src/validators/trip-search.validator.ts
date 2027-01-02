@@ -78,7 +78,27 @@ const tripSearchValidator: ValidationChain[] = [
         .withMessage("El límite de resultados no es válido")
         .bail()
         .isInt({ min: 1, max: 100 })
-        .withMessage("El límite de resultados debe ser un entero entre 1 y 100")
+        .withMessage("El límite de resultados debe ser un entero entre 1 y 100"),
+
+
+    // Validar el volumen mínimo disponible en litros (P1-05)
+    query("min_volume_l")
+        .optional()
+        .isString()
+        .withMessage("El volumen mínimo disponible no es válido")
+        .bail()
+        .isInt({ min: 1, max: maxPostgresInteger })
+        .withMessage("El volumen mínimo disponible debe ser un entero positivo válido"),
+
+
+    // Validar el peso mínimo disponible en gramos (P1-05)
+    query("min_weight_g")
+        .optional()
+        .isString()
+        .withMessage("El peso mínimo disponible no es válido")
+        .bail()
+        .isInt({ min: 1, max: maxPostgresInteger })
+        .withMessage("El peso mínimo disponible debe ser un entero positivo válido")
 
 ];
 

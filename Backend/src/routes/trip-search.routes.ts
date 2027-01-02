@@ -46,6 +46,18 @@ const tripSearchRouter = Router();
  *           format: date-time
  *         description: Fecha y hora máxima de salida (incluida), en ISO 8601 con zona horaria.
  *       - in: query
+ *         name: min_volume_l
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *         description: Volumen mínimo disponible en litros. Solo se devuelven viajes cuya capacidad en litros menos el volumen comprometido sea mayor o igual.
+ *       - in: query
+ *         name: min_weight_g
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *         description: Peso mínimo disponible en gramos. Solo se devuelven viajes cuya capacidad en gramos menos el peso comprometido sea mayor o igual.
+ *       - in: query
  *         name: page
  *         schema:
  *           type: integer

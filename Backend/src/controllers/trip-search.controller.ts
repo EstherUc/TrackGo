@@ -30,6 +30,14 @@ const searchTripsController: RequestHandler = async (req, res) => {
         filters.departure_to = new Date(query.departure_to);
     }
 
+    if (query.min_volume_l !== undefined) {
+        filters.min_volume_l = Number(query.min_volume_l);
+    }
+
+    if (query.min_weight_g !== undefined) {
+        filters.min_weight_g = Number(query.min_weight_g);
+    }
+
     if (query.page !== undefined) {
         filters.page = Number(query.page);
     }
