@@ -1,0 +1,62 @@
+.sidebar {
+    width: 220px;
+    min-height: 100vh;
+    padding: 20px;
+    background: var(--color-primary);
+    color: white;
+
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.header {
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.nav {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.link {
+    color: white;
+    text-decoration: none;
+    padding: 10px;
+    border-radius: 5px;
+}
+
+.link:hover {
+    background: var(--color-primary-hover);
+}
+
+.active {
+    background: var(--color-secondary);
+}
+
+.logout {
+    margin-top: auto;
+    cursor: pointer;
+}
+
+.saludo {
+    padding: 10px;
+}
+
+.logo {
+    font-weight: bold;
+}
+
+.title {
+    margin-left: 8px;
+}
+
+.icon {
+    margin-right: 10px;
+}
+
+.label {
+    font-size: 14px;
+}
