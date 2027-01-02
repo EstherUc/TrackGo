@@ -199,3 +199,112 @@ describe("GET /trips", () => {
     });
 
 });
+
+// ---------------------- FILTROS DE CAPACIDAD DISPONIBLE (P1-05) -------------------- //
+
+describe("GET /trips: filtros de capacidad disponible", () => {
+
+    it("pasa al servicio el volumen y el peso mínimos disponibles como números", async () => {
+
+        const res = await request(app).get("/trips?min_volume_l=1500&min_weight_g=250000");
+
+        expect(res.status).toBe(200);
+        expect(findPublicTripsMock).toHaveBeenCalledWith({
+            min_volume_l: 1500,
+            min_weight_g: 250000,
+            page: 1,
+            limit: 20
+        });
+    });
+
+
+    it("combina los filtros de capacidad con origen, destino, fechas y paginación", async () => {
+
+        const res = await request(app).get(
+            "/trips?origin_id=4215&destination_id=1120&departure_from=2027-01-15T00:00:00Z" +
+            "&min_volume_l=1500&min_weight_g=250000&page=2&limit=5"
+        );
+
+        expect(res.status).toBe(200);
+        expect(findPublicTripsMock).toHaveBeenCalledWith({
+            origin_id: 4215,
+            destination_id: 1120,
+            departure_from: new Date("2027-01-15T00:00:00Z"),
+            min_volume_l: 1500,
+            min_weight_g: 250000,
+            page: 2,
+            limit: 5
+        });
+    });
+
+
+    it("acepta el valor mínimo 1 y el máximo entero de PostgreSQL", async () => {
+
+        const res = await request(app).get("/trips?min_volume_l=1&min_weight_g=2147483647");
+
+        expect(res.status).toBe(200);
+        expect(findPublicTripsMock).toHaveBeenCalledWith({
+            min_volume_l: 1,
+            min_weight_g: 2147483647,
+            page: 1,
+            limit: 20
+        });
+    });
+
+
+    it("devuelve los metadatos de paginación con el total filtrado por capacidad", async () => {
+
+        findPublicTripsMock.mockResolvedValue({ rows: [PUBLIC_TRIP], count: 3 } as never);
+
+        const res = await request(app).get("/trips?min_volume_l=1500&limit=2");
+
+        expect(res.status).toBe(200);
+        expect(res.body.pagination).toEqual({ page: 1, limit: 2, total: 3, total_pages: 2 });
+    });
+
+
+    it("devuelve 200 y lista vacía cuando ningún viaje tiene capacidad suficiente", async () => {
+
+        findPublicTripsMock.mockResolvedValue({ rows: [], count: 0 } as never);
+
+        const res = await request(app).get("/trips?min_weight_g=250000");
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({
+            data: [],
+            pagination: { page: 1, limit: 20, total: 0, total_pages: 0 }
+        });
+    });
+
+
+    it.each([
+        ["min_volume_l=0", "El volumen mínimo disponible debe ser un entero positivo válido"],
+        ["min_volume_l=-5", "El volumen mínimo disponible debe ser un entero positivo válido"],
+        ["min_volume_l=2.5", "El volumen mínimo disponible debe ser un entero positivo válido"],
+        ["min_volume_l=abc", "El volumen mínimo disponible debe ser un entero positivo válido"],
+        ["min_volume_l=2147483648", "El volumen mínimo disponible debe ser un entero positivo válido"],
+        ["min_weight_g=0", "El peso mínimo disponible debe ser un entero positivo válido"],
+        ["min_weight_g=-1", "El peso mínimo disponible debe ser un entero positivo válido"],
+        ["min_weight_g=1.5", "El peso mínimo disponible debe ser un entero positivo válido"],
+        ["min_weight_g=abc", "El peso mínimo disponible debe ser un entero positivo válido"],
+        ["min_weight_g=2147483648", "El peso mínimo disponible debe ser un entero positivo válido"]
+    ])("rechaza %s con 400", async (queryString, message) => {
+
+        const res = await request(app).get("/trips?" + queryString);
+
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: message });
+        expect(findPublicTripsMock).not.toHaveBeenCalled();
+    });
+
+
+    it("rechaza un filtro de capacidad repetido con 400", async () => {
+
+        const res = await request(app).get("/trips?min_volume_l=10&min_volume_l=20");
+
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: "El volumen mínimo disponible no es válido" });
+        expect(findPublicTripsMock).not.toHaveBeenCalled();
+    });
+
+});

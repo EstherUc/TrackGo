@@ -135,3 +135,58 @@ describe("searchTrips: reglas de los filtros", () => {
     });
 
 });
+
+// ---------------------- FILTROS DE CAPACIDAD DISPONIBLE (P1-05) -------------------- //
+
+describe("searchTrips: filtros de capacidad disponible", () => {
+
+    it("pasa al repositorio el volumen y el peso mínimos disponibles junto con el resto de filtros", async () => {
+
+        await searchTrips({ origin_id: 4215, min_volume_l: 1500, min_weight_g: 250000, page: 2, limit: 5 });
+
+        expect(findPublicTripsMock).toHaveBeenCalledWith({
+            origin_id: 4215,
+            min_volume_l: 1500,
+            min_weight_g: 250000,
+            page: 2,
+            limit: 5
+        });
+    });
+
+
+    it("calcula la paginación con el total de viajes que cumplen el filtro de capacidad", async () => {
+
+        const rows = [{ id: 1 }, { id: 2 }];
+
+        findPublicTripsMock.mockResolvedValue({ rows, count: 5 } as never);
+
+        const result = await searchTrips({ min_volume_l: 1500, page: 1, limit: 2 });
+
+        expect(result).toEqual({
+            data: rows,
+            pagination: {
+                page: 1,
+                limit: 2,
+                total: 5,
+                total_pages: 3
+            }
+        });
+    });
+
+
+    it("devuelve lista vacía y total 0 cuando ningún viaje tiene capacidad suficiente", async () => {
+
+        const result = await searchTrips({ min_weight_g: 250000 });
+
+        expect(result).toEqual({
+            data: [],
+            pagination: {
+                page: 1,
+                limit: 20,
+                total: 0,
+                total_pages: 0
+            }
+        });
+    });
+
+});
