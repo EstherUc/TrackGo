@@ -131,7 +131,7 @@ function MyBookingsPage(){
     
     //Renderizar
     return(
-        <main className={styles.myBookingsPage}>
+        <div className={styles.myBookingsPage}>
             <header className={styles.header}>
                 <h1>Mis reservas</h1>
                 <p>Consulta y gestiona las reservas de tus envíos</p>
@@ -203,7 +203,7 @@ function MyBookingsPage(){
                     onSave={handleSaveCancel}
                 />
             }
-        </main>
+        </div>
     )
 }
 

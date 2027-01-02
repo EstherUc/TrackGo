@@ -16,6 +16,8 @@ const NAV_ITEMS: NavItem[] = [
     { to: "/envios", label: "Envíos", icon: "↗" },
     { to: "/transportistas", label: "Transportistas", icon: "T" },
     { to: "/clientes", label: "Clientes", icon: "U" },
+    { to: "/como-funciona", label: "Cómo funciona", icon: "?" },
+    { to: "/my-bookings", label: "Mis reservas", icon: "?" },
 ];
 
 const PUBLIC_NAV_ITEMS: NavItem[] = [

@@ -5,6 +5,7 @@ import PrivateLayout from "../layouts/PrivateLayout/PrivateLayout";
 import PublicLayout from "../layouts/PublicLayout/PublicLayout";
 import Login from "../pages/Login/Login";
 import HowItWorks from "../pages/HowItWorks/HowItWorks";
+import MyBookingsPage from "../pages/bookings/MyBookingsPage/MyBookingsPage";
 
 
 const router = createBrowserRouter([
@@ -43,6 +44,8 @@ const router = createBrowserRouter([
                 element: <PrivateLayout />,
                 children: [
                     // Añadir aquí las rutas privadas.
+                    { path: "/como-funciona", element: <HowItWorks /> },
+                    { path: "/my-bookings", element: <MyBookingsPage /> },
                 ]
             }
         ]
